@@ -55,7 +55,7 @@ export function createRenderer3D(container) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc5d9df);
-  scene.fog = new THREE.Fog(0xc5d9df, 35, 100);
+  scene.fog = new THREE.Fog(0xc5d9df, 50, 125);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
   camera.position.set(...CAMERA_POSES.delivery.position);
@@ -238,10 +238,10 @@ export function createRenderer3D(container) {
   const sbTex = new THREE.CanvasTexture(sbCanvas);
   sbTex.colorSpace = THREE.SRGBColorSpace;
   const sbMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 2.1),
+    new THREE.PlaneGeometry(5.6, 2.45),
     new THREE.MeshBasicMaterial({ map: sbTex, transparent: true }),
   );
-  sbMesh.position.set(0, 7.8, SHEET.LENGTH + 1.18);
+  sbMesh.position.set(0, 5.6, SHEET.LENGTH + 1.92);
   sbMesh.rotation.y = Math.PI;
   scene.add(sbMesh);
 
