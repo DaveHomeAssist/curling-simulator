@@ -1,6 +1,6 @@
 import { stepPhysics } from '../physics/stone.js';
 import { resolveChain } from '../physics/collision.js';
-import { getMovingStone, finalizeTravel, queueAiTurn, releaseShot, syncAiShot, updateCharge, updatePreview } from './state.js';
+import { getMovingStone, finalizeTravel, queueAiTurn, releaseShot, stepIntro, syncAiShot, updateCharge, updatePreview } from './state.js';
 import { evaluateShot } from '../ai/evaluator.js';
 import { buildAiTrajectoryRunner } from '../ai/planner.js';
 import { createAiPlanner } from '../ai/aiPlanner.js';
@@ -30,6 +30,9 @@ export function createLoop(state, services) {
 
   function fixedUpdate(dt, now) {
     state.clock = now;
+    if (state.intro?.active && !state.modal) {
+      stepIntro(state, dt);
+    }
     if (state.cameraHoldUntil && now >= state.cameraHoldUntil && state.mode !== 'travel') {
       state.cameraHoldUntil = 0;
       state.cameraMode = state.preferredCameraMode;

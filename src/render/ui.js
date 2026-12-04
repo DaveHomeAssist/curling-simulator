@@ -107,6 +107,11 @@ export function createUI(root) {
             </div>
             <div id="challenge-meta"></div>
             <div class="orbit-controls" id="orbit-controls" hidden><span>Drag to orbit · scroll to zoom</span><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button></div>
+            <div class="intro-banner" id="intro-banner" hidden>
+              <span class="intro-kicker">ICE LAB · WCF 45.72 M</span>
+              <strong class="intro-title">Curling 2038</strong>
+            </div>
+            <button class="intro-skip" id="skip-intro" type="button" hidden>Skip intro</button>
             <div class="surface-summary-chip" id="shot-summary">DRAW · IN-TURN · 45% · STONE 1/16</div>
             <div class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
             <div class="sr-only" id="score-live-region" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -260,6 +265,7 @@ export function createUI(root) {
             <div class="settings-actions">
               ${button('Toggle Audio', 'drawer-chip-button', { id: 'audio-toggle', type: 'button' })}
               ${button('2D / 3D', 'drawer-chip-button', { id: 'renderer-toggle', type: 'button' })}
+              ${button('Replay Intro', 'drawer-chip-button', { id: 'replay-intro', type: 'button' })}
             </div>
           </div>
 
@@ -378,6 +384,9 @@ export function createUI(root) {
     cameraSelect: root.querySelector('#camera-select'),
     audioToggle: root.querySelector('#audio-toggle'),
     rendererToggle: root.querySelector('#renderer-toggle'),
+    replayIntroButton: root.querySelector('#replay-intro'),
+    skipIntroButton: root.querySelector('#skip-intro'),
+    introBanner: root.querySelector('#intro-banner'),
     shotButtons: [...root.querySelectorAll('.shot-button')],
     turnButtons: [...root.querySelectorAll('.turn-button')],
     chargeButton: root.querySelector('#charge-button'),
@@ -461,6 +470,7 @@ export function createUI(root) {
       const shotCall = getShotCall(state);
       const chargeReady = state.shotTypeCommitted && state.turnCommitted;
       const travelPhase = state.mode === 'travel';
+      const introActive = Boolean(state.intro?.active && state.renderer === '3d');
       const activeResult = state.resultChip && state.resultChip.until > (state.clock ?? performance.now());
       const activeDelivery = ['aim', 'charge-ready', 'power', 'travel'].includes(state.mode);
       const clutchStone = state.currentTeam === state.hammerTeam && state.shotNumber >= 15;
@@ -468,7 +478,11 @@ export function createUI(root) {
       elements.orbitToggle.setAttribute('aria-pressed', String(state.preferredCameraMode === 'free'));
       elements.orbitControls.hidden = state.preferredCameraMode !== 'free';
       elements.orbitToggle.hidden = state.renderer !== '3d';
+      elements.introBanner.hidden = !introActive;
+      elements.skipIntroButton.hidden = !introActive;
+      elements.replayIntroButton.hidden = state.renderer !== '3d';
       elements.shell.dataset.phase = travelPhase ? 'travel' : 'setup';
+      elements.shell.dataset.intro = introActive ? 'true' : 'false';
       elements.shell.dataset.clutch = clutchStone ? 'true' : 'false';
       elements.drawerSetup.dataset.ready = String(chargeReady);
       elements.modeSelect.value = state.gameMode;
@@ -511,7 +525,7 @@ export function createUI(root) {
       const summary = `${shotCall.intent.toUpperCase()} · ${shotCall.handle.toUpperCase()} · ${chargePct}% · ${stoneCounter}`;
       elements.shotSummary.textContent = summary;
       elements.travelSummary.textContent = summary;
-      elements.shotSummary.hidden = activeResult || !activeDelivery;
+      elements.shotSummary.hidden = introActive || activeResult || !activeDelivery;
 
       elements.chargeButton.disabled = !chargeReady || !state.canThrow || travelPhase;
       elements.chargeButton.textContent = isGameOver ? 'GAME OVER' : state.powerArmed ? 'HOLD ON ICE' : 'CHARGE';
@@ -529,7 +543,7 @@ export function createUI(root) {
         buttonEl.dataset.active = String(state.turnCommitted && Number(buttonEl.dataset.spin) === state.spin);
       });
 
-      const hideBroom = travelPhase || isGameOver || state.renderer !== '3d' || state.preferredCameraMode === 'free';
+      const hideBroom = introActive || travelPhase || isGameOver || state.renderer !== '3d' || state.preferredCameraMode === 'free';
       if (state.broomScreen && Number.isFinite(state.broomScreen.x) && Number.isFinite(state.broomScreen.y)) {
         elements.broomMarker.style.left = `${state.broomScreen.x}px`;
         elements.broomMarker.style.top = `${state.broomScreen.y}px`;

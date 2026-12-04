@@ -1,4 +1,4 @@
-import { addMessage, createGameState, resetPlayingSurface, seedChallenge, setCameraMode, setRenderer, startMode } from './game/state.js';
+import { addMessage, createGameState, resetPlayingSurface, seedChallenge, setCameraMode, setRenderer, startIntro, startMode } from './game/state.js';
 import { applySnapshot, bindPersistence, loadSnapshot } from './game/persistence.js';
 import { createLoop } from './game/loop.js';
 import { bindInput } from './game/input.js';
@@ -60,6 +60,8 @@ function buildTextState(state) {
     renderer: state.renderer,
     webglContextLost: Boolean(state.webglContextLost),
     cameraMode: state.cameraMode,
+    introActive: Boolean(state.intro?.active),
+    introElapsed: Number((state.intro?.elapsed ?? 0).toFixed(3)),
     orbit: state.orbit ?? null,
     sweeping: state.sweeping,
     currentTeam: state.currentTeam,
@@ -184,6 +186,8 @@ function mount() {
     sweepButton: ui.elements.sweepButton,
     audioToggle: ui.elements.audioToggle,
     rendererToggle: ui.elements.rendererToggle,
+    replayIntroButton: ui.elements.replayIntroButton,
+    skipIntroButton: ui.elements.skipIntroButton,
     difficultySelect: ui.elements.difficultySelect,
     resultChip: ui.elements.resultChip,
     playAgainButton: ui.elements.playAgainButton,
@@ -238,6 +242,14 @@ function mount() {
     state.rendererMessage = '3D delivery view active. Switch to 2D only when you want the tactical sheet.';
   } else {
     setRenderer(state, '2d');
+  }
+  const prefersReducedMotion = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hasSavedProgress = Boolean(
+    savedSession && (savedSession.shotNumber > 0 || savedSession.end > 1 || savedSession.stones?.length > 0),
+  );
+  if (state.renderer === '3d' && state.rendererReady && !hasSavedProgress && !prefersReducedMotion) {
+    startIntro(state);
   }
   ui.render(state);
   loop.start();

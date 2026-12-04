@@ -11,6 +11,8 @@ import {
   setSpin,
   setWeightPreset,
   startMode,
+  startIntro,
+  stopIntro,
   toggleAudioEnabled,
   toggleModal,
 } from './state.js';
@@ -97,7 +99,12 @@ export function bindInput(state, elements, services) {
   }
 
   function onKeyDown(event) {
-    if (event.code === 'Escape') { cancelGesture(); closeModal(state); return; }
+    if (event.code === 'Escape') {
+      cancelGesture();
+      if (state.intro?.active) stopIntro(state);
+      closeModal(state);
+      return;
+    }
     if (state.modal || event.target?.closest?.('select, input, textarea, [contenteditable="true"]')) return;
     const focusedButton = event.target?.closest?.('button');
     const isSpaceOnArmedCharge = event.code === 'Space' && state.powerArmed && focusedButton === elements.chargeButton;
@@ -253,6 +260,16 @@ export function bindInput(state, elements, services) {
   });
   elements.playAgainButton?.addEventListener('click', () => {
     startMode(state, state.gameMode);
+  });
+  elements.skipIntroButton?.addEventListener('click', () => {
+    stopIntro(state);
+    elements.chargeButton?.focus?.();
+  });
+  elements.replayIntroButton?.addEventListener('click', () => {
+    closeModal(state);
+    if (startIntro(state)) {
+      elements.skipIntroButton?.focus?.();
+    }
   });
   elements.rendererToggle?.addEventListener('click', () => {
     const next = state.renderer === '3d' ? '2d' : '3d';

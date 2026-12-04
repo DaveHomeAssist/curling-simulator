@@ -22,6 +22,34 @@ export const CAMERA_POSES = {
   free: { position: [0, 9, RELEASE_Z + 7.5], target: [0, 0, TEE_Z - 3.5] },
 };
 
+export const INTRO_WAYPOINTS = [
+  { position: [-4.6, 3.4, TEE_Z + 3.2], target: [0, 0.4, TEE_Z - 3.0] },
+  { position: [5.8, 6.4, TEE_Z - 11.0], target: [0, 1.2, TEE_Z - 4.0] },
+  { position: [-3.6, 4.6, RELEASE_Z - 9.0], target: [0, 0.25, TEE_Z - 2.5] },
+  { position: CAMERA_POSES.delivery.position, target: CAMERA_POSES.delivery.target },
+];
+
+export function getIntroPose(elapsed, duration = 4.8) {
+  const safeDuration = Math.max(0.001, duration);
+  const clamped = Math.max(0, Math.min(safeDuration, elapsed));
+  const segments = INTRO_WAYPOINTS.length - 1;
+  const scaled = (clamped / safeDuration) * segments;
+  const segment = Math.min(segments - 1, Math.floor(scaled));
+  const rawT = scaled - segment;
+  const ease = rawT * rawT * (3 - 2 * rawT);
+  const from = INTRO_WAYPOINTS[segment];
+  const to = INTRO_WAYPOINTS[segment + 1];
+  const lerpVec = (a, b) => [
+    a[0] + (b[0] - a[0]) * ease,
+    a[1] + (b[1] - a[1]) * ease,
+    a[2] + (b[2] - a[2]) * ease,
+  ];
+  return {
+    position: lerpVec(from.position, to.position),
+    target: lerpVec(from.target, to.target),
+  };
+}
+
 export function toSceneX(worldX) {
   return -(worldX ?? 0);
 }
@@ -334,16 +362,31 @@ export function createRenderer3D(container) {
   container.parentElement.querySelector('#zoom-in').addEventListener('click', () => zoom(-2));
   container.parentElement.querySelector('#zoom-out').addEventListener('click', () => zoom(2));
 
+  let wasIntroActive = false;
   function setCamera(state, movingStone) {
     state.orbit = { ...orbit };
     if (state.preferredCameraMode === 'free') {
+      wasIntroActive = false;
       const radius = orbit.distance * Math.cos(orbit.elevation);
       camera.position.set(Math.sin(orbit.azimuth) * radius, Math.sin(orbit.elevation) * orbit.distance,
         SHEET.TEE_Y - Math.cos(orbit.azimuth) * radius);
       camera.lookAt(0, 0, SHEET.TEE_Y);
       return;
     }
+    if (state.intro?.active) {
+      wasIntroActive = true;
+      const introPose = getIntroPose(state.intro.elapsed ?? 0, state.intro.duration ?? 4.8);
+      camera.position.set(...introPose.position);
+      camera.lookAt(...introPose.target);
+      return;
+    }
     const pose = CAMERA_POSES[state.cameraMode] ?? CAMERA_POSES.delivery;
+    if (wasIntroActive) {
+      wasIntroActive = false;
+      camera.position.set(...pose.position);
+      camera.lookAt(...pose.target);
+      return;
+    }
     const isFollow = state.cameraMode === 'follow' && Boolean(movingStone);
     const focusZ = isFollow
       ? Math.min(movingStone.y + 6.0, TEE_Z + 1.0)
@@ -433,7 +476,7 @@ export function createRenderer3D(container) {
       }
     }
 
-    if (state.preview?.length > 1 && state.mode !== 'travel') {
+    if (state.preview?.length > 1 && state.mode !== 'travel' && !state.intro?.active) {
       if (lastPreview !== state.preview) {
         lastPreview = state.preview;
         const points = state.preview.map((point) => new THREE.Vector3(toSceneX(point.x), 0.03, point.y));

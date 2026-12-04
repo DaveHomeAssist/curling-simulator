@@ -6,18 +6,24 @@ import { calcScore } from '../physics/scoring.js';
 import { resolveChain } from '../physics/collision.js';
 import { CHALLENGES } from './challenges.js';
 import {
+  INTRO_DURATION,
   createGameState,
   finalizeTravel,
   releaseShot,
   resetPlayingSurface,
   seedChallenge,
+  setAim,
+  startIntro,
   startMode,
+  stepIntro,
+  stopIntro,
 } from './state.js';
+import { createLoop } from './loop.js';
 import { planAiShot, buildAiTrajectoryRunner } from '../ai/planner.js';
 import { createContinuousRumble, createContinuousScrape, createScrape } from '../audio/generators.js';
 import { createAudioManager } from '../audio/manager.js';
 import { SHEET as RENDER_SHEET } from '../render/models/constants.js';
-import { CAMERA_POSES, toSceneX } from '../render/renderer3d.js';
+import { CAMERA_POSES, getIntroPose, toSceneX } from '../render/renderer3d.js';
 import { buildStone } from '../test/buildStone.js';
 
 const readText = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -223,5 +229,43 @@ describe('Batch 4: Smoke script, favicon, print, and compact viewport CSS', () =
     // In right-handed Three.js looking toward +Z, +X is screen-left, so physics x < 0 ("left") maps to +X.
     expect(toSceneX(-1.5)).toBe(1.5);
     expect(toSceneX(1.5)).toBe(-1.5);
+  });
+
+  it('plays, eases into delivery, pauses on modals, and skips the 3D intro sequence cleanly', () => {
+    const state = createGameState();
+    expect(startIntro(state)).toBe(false); // requires 3D ready
+    state.rendererReady = true;
+    expect(startIntro(state)).toBe(true);
+    expect(state.intro.active).toBe(true);
+
+    const startPose = getIntroPose(0, INTRO_DURATION);
+    const midPose = getIntroPose(INTRO_DURATION * 0.5, INTRO_DURATION);
+    const endPose = getIntroPose(INTRO_DURATION, INTRO_DURATION);
+    expect(startPose.position).not.toEqual(CAMERA_POSES.delivery.position);
+    expect(midPose.position).not.toEqual(startPose.position);
+    expect(endPose.position).toEqual(CAMERA_POSES.delivery.position);
+    expect(endPose.target).toEqual(CAMERA_POSES.delivery.target);
+
+    const loop = createLoop(state, {});
+    state.modal = 'settings';
+    loop.step(1000);
+    expect(state.intro.elapsed).toBe(0); // paused while modal open
+
+    state.modal = null;
+    loop.step(1000);
+    expect(state.intro.active).toBe(true);
+    expect(state.intro.elapsed).toBeGreaterThan(0.9);
+
+    // Any player aim or skip cancels the intro immediately.
+    setAim(state, 0.4);
+    expect(state.intro.active).toBe(false);
+
+    startIntro(state);
+    expect(stepIntro(state, INTRO_DURATION)).toBe(false);
+    expect(state.intro.active).toBe(false);
+
+    startIntro(state);
+    expect(stopIntro(state)).toBe(true);
+    expect(state.intro.active).toBe(false);
   });
 });

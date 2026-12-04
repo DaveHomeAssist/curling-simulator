@@ -13,6 +13,7 @@ const DEFAULT_TEAMS = {
 
 const CAMERA_SEQUENCE = ['delivery', 'follow', 'house', 'broadcast', 'free'];
 const STONE_CONTACT_EPSILON = PHYSICS.STONE_RADIUS * 2.15;
+export const INTRO_DURATION = 4.8;
 
 function makeScoreboard() {
   return {
@@ -208,6 +209,11 @@ export function createGameState() {
     cameraMode: 'delivery',
     preferredCameraMode: 'delivery',
     cameraHoldUntil: 0,
+    intro: {
+      active: false,
+      elapsed: 0,
+      duration: INTRO_DURATION,
+    },
     canThrow: true,
     teams: structuredClone(DEFAULT_TEAMS),
     scoreByEnd: makeScoreboard(),
@@ -308,13 +314,45 @@ export function addMessage(state, text) {
   state.messages = state.messages.slice(0, 8);
 }
 
+export function startIntro(state) {
+  if (state.renderer !== '3d' || !state.rendererReady) return false;
+  state.intro = {
+    active: true,
+    elapsed: 0,
+    duration: INTRO_DURATION,
+  };
+  state.cameraHoldUntil = 0;
+  state.needsRenderSync = true;
+  return true;
+}
+
+export function stopIntro(state) {
+  if (!state.intro?.active) return false;
+  state.intro.active = false;
+  state.intro.elapsed = state.intro.duration ?? INTRO_DURATION;
+  state.needsRenderSync = true;
+  return true;
+}
+
+export function stepIntro(state, dt) {
+  if (!state.intro?.active) return false;
+  state.intro.elapsed += Math.max(0, dt);
+  if (state.intro.elapsed >= (state.intro.duration ?? INTRO_DURATION)) {
+    stopIntro(state);
+    return false;
+  }
+  return true;
+}
+
 export function cycleCamera(state) {
+  stopIntro(state);
   const index = CAMERA_SEQUENCE.indexOf(state.cameraMode);
   state.cameraMode = CAMERA_SEQUENCE[(index + 1) % CAMERA_SEQUENCE.length];
   state.needsRenderSync = true;
 }
 
 export function setCameraMode(state, mode) {
+  stopIntro(state);
   if (CAMERA_SEQUENCE.includes(mode)) {
     state.cameraMode = mode;
     state.preferredCameraMode = mode;
@@ -325,6 +363,7 @@ export function setCameraMode(state, mode) {
 
 export function setRenderer(state, renderer) {
   if (renderer === '2d' || renderer === '3d') {
+    if (renderer === '2d') stopIntro(state);
     state.renderer = renderer;
     state.needsRenderSync = true;
     state.rendererMessage = renderer === '2d'
@@ -337,23 +376,27 @@ export function setRenderer(state, renderer) {
 }
 
 export function setAim(state, x) {
+  stopIntro(state);
   state.aimX = Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, x));
   state.dirtyPreview = true;
 }
 
 export function setSpin(state, spin) {
+  stopIntro(state);
   state.spin = spin < 0 ? -1 : 1;
   state.turnCommitted = true;
   state.dirtyPreview = true;
 }
 
 export function toggleSpin(state) {
+  stopIntro(state);
   state.spin *= -1;
   state.turnCommitted = true;
   state.dirtyPreview = true;
 }
 
 export function setWeightPreset(state, preset) {
+  stopIntro(state);
   if (state.weightPresets[preset]) {
     state.selectedWeight = preset;
     state.shotTypeCommitted = true;
@@ -368,6 +411,7 @@ export function setPowerCharge(state, value) {
 
 export function beginCharge(state) {
   if (!state.canThrow || state.mode === 'travel') return;
+  stopIntro(state);
   state.mode = 'power';
   state.powerArmed = false;
   state.charging = true;
@@ -378,6 +422,7 @@ export function beginCharge(state) {
 export function armCharge(state) {
   if (!state.canThrow || state.mode === 'travel') return;
   if (!state.shotTypeCommitted || !state.turnCommitted) return;
+  stopIntro(state);
   state.mode = 'charge-ready';
   state.powerArmed = true;
   state.charging = false;
@@ -412,6 +457,7 @@ export function updateCharge(state, dt) {
 
 export function releaseShot(state, now = state.clock ?? performance.now()) {
   if (!state.canThrow || state.mode === 'travel') return null;
+  stopIntro(state);
 
   state.mode = 'travel';
   state.canThrow = false;
@@ -731,6 +777,7 @@ export function resetPlayingSurface(state) {
 }
 
 export function startMode(state, mode) {
+  stopIntro(state);
   state.gameMode = mode;
   state.end = 1;
   state.maxEnds = mode === 'tournament' ? 6 : mode === 'practice' ? 1 : 10;

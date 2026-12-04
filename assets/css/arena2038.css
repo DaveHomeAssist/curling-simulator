@@ -44,6 +44,12 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
 .broom-marker { color:#00495c; text-shadow:0 0 3px white; font-size:30px; filter:none; }
 .orbit-controls { position:absolute; z-index:12; top:12px; left:12px; display:flex; gap:6px; align-items:center; border-radius:10px; padding:4px 8px; background:var(--surface); font-size:12px; }
 .orbit-controls button { padding:4px; width:40px; }
+.intro-banner { position:absolute; z-index:14; bottom:14px; left:14px; pointer-events:none; padding:10px 14px; border-radius:12px; background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--cyan); box-shadow:var(--shadow-lg); }
+.intro-kicker { display:block; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.14em; color:var(--cyan); }
+.intro-title { display:block; font-size:18px; font-weight:800; letter-spacing:-0.02em; color:var(--text); }
+.intro-skip { position:absolute; z-index:15; bottom:14px; right:14px; min-height:40px; padding:8px 14px; border-radius:10px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); font-size:12px; font-weight:600; box-shadow:var(--shadow-lg); }
+.settings-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.settings-actions > .drawer-chip-button { flex:1 1 120px; }
 .shot-drawer { left:16px; right:16px; bottom:12px; height:calc(var(--drawer-h) - 12px); max-height:none; overflow:hidden; border:1px solid var(--border); border-radius:14px; background:var(--surface); box-shadow:none; }
 .drawer-phase { padding:12px 18px; }
 .drawer-header { margin-bottom:8px; }
@@ -143,6 +149,10 @@ button:hover:not(:disabled) { filter:brightness(1.08); }
   .step-card:first-child { grid-column:1 / -1; }
   .step-pill, .drawer-button { min-height:32px; padding:4px 6px; font-size:11px; }
   .surface-summary-chip { display:none; }
+  .intro-banner { bottom:6px; left:6px; padding:4px 8px; }
+  .intro-kicker { display:none; }
+  .intro-title { font-size:12px; }
+  .intro-skip { bottom:6px; right:6px; min-height:28px; padding:4px 8px; font-size:11px; }
   .tutorial-card { top:50%; transform:translateY(-50%); max-height:calc(100% - 8px); overflow-y:auto; padding:8px; gap:4px; }
   .tutorial-step { font-size:11px; }
   .tutorial-card .drawer-button { min-height:30px; font-size:12px; }
