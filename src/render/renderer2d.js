@@ -1,5 +1,6 @@
 import { PHYSICS, SHEET } from '../physics/constants.js';
 import { CHALLENGES } from '../game/challenges.js';
+import { BROOM_Y, RELEASE_Y, deliveryLine } from '../game/delivery.js';
 
 function makeScale(canvas) {
   const padding = 36;
@@ -91,10 +92,10 @@ export function createRenderer2D(canvas) {
 
     const tee = worldToScreen(0, SHEET.TEE_Y);
     const rings = [
-      { r: 1.83, color: '#ff0040' },
-      { r: 1.22, color: '#f7fbff' },
-      { r: 0.61, color: '#00ffff' },
-      { r: 0.15, color: '#f7fbff' },
+      { r: SHEET.HOUSE_RADIUS, color: '#ff0040' },
+      { r: SHEET.EIGHT_FOOT_RADIUS, color: '#f7fbff' },
+      { r: SHEET.FOUR_FOOT_RADIUS, color: '#00ffff' },
+      { r: SHEET.BUTTON_RADIUS, color: '#f7fbff' },
     ];
     for (const ring of rings) {
       ctx.beginPath();
@@ -240,8 +241,10 @@ export function createRenderer2D(canvas) {
   }
 
   function drawAim(state) {
-    const hack = worldToScreen(0, SHEET.NEAR_HOG_LINE_Y - PHYSICS.STONE_RADIUS);
-    const broom = worldToScreen(state.aimX, SHEET.TEE_Y - 1.6);
+    // The delivery line: release point to the skip's broom at the far tee.
+    const line = deliveryLine(state.aimX);
+    const hack = worldToScreen(line.releaseX, RELEASE_Y);
+    const broom = worldToScreen(state.aimX, BROOM_Y);
     ctx.save();
     ctx.strokeStyle = state.spin > 0 ? '#00ffff' : '#ff0040';
     ctx.lineWidth = 2;

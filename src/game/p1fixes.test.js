@@ -39,10 +39,12 @@ describe('P1 fixes', () => {
     }
   });
 
-  it('delivery leaves the hack straight with no sideways speed', () => {
+  it('delivery travels on the line from the center hack to the broom', () => {
     const stone = createDelivery(1.2, 2, -1, 'red', 0);
-    expect(stone.vx).toBe(0);
-    expect(stone.x).toBeCloseTo(1.2 * 0.24);
+    // Release point and heading both sit on the hack to broom line.
+    expect(stone.x / (stone.y - SHEET.HACK_Y)).toBeCloseTo(1.2 / (SHEET.TEE_Y - SHEET.HACK_Y), 9);
+    expect(stone.vx / stone.vy).toBeCloseTo(1.2 / (SHEET.TEE_Y - SHEET.HACK_Y), 9);
+    expect(Math.hypot(stone.vx, stone.vy)).toBeCloseTo(2, 9);
     expect(stone.omega).toBeLessThan(0);
   });
 

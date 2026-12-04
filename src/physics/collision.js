@@ -1,5 +1,9 @@
 import { PHYSICS } from './constants.js';
 
+// Contact is tested at the true touching distance. This tolerance only absorbs
+// floating point noise; COLLISION_EPSILON is kept for the coincident case.
+const CONTACT_TOLERANCE = 1e-9;
+
 function resolvePair(a, b) {
   if (a.removed || b.removed) {
     return null;
@@ -10,7 +14,7 @@ function resolvePair(a, b) {
   const distance = Math.hypot(dx, dy);
   const minDistance = (a.radius ?? PHYSICS.STONE_RADIUS) + (b.radius ?? PHYSICS.STONE_RADIUS);
 
-  if (distance > minDistance + PHYSICS.COLLISION_EPSILON) {
+  if (distance > minDistance + CONTACT_TOLERANCE) {
     return null;
   }
 
@@ -69,7 +73,7 @@ export function checkCollisions(moving, allStones) {
       continue;
     }
     const event = resolvePair(moving, other);
-    if (event && (event.impulse !== 0 || event.overlap > 0)) {
+    if (event && (event.impulse !== 0 || event.overlap > CONTACT_TOLERANCE)) {
       events.push(event);
     }
   }

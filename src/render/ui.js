@@ -12,6 +12,26 @@ function option(value, label) {
   return `<option value="${value}">${label}</option>`;
 }
 
+// Messages, challenge text and team names can come from saved local data, so
+// anything that is not fixed markup is escaped before it goes into innerHTML.
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
+}
+
+// What a screen reader hears: the result chip while it shows, otherwise the
+// newest play message, and the score line whenever the totals change.
+export function buildAnnouncement(state, activeResult, messages) {
+  if (activeResult && state.resultChip) {
+    return `${state.resultChip.title}. ${state.resultChip.detail}`;
+  }
+  return messages[0] ?? '';
+}
+
+export function buildScoreAnnouncement(state) {
+  return `Score: ${state.teams?.red?.name ?? 'Red'} ${state.totalScore.red}, ${state.teams?.yel?.name ?? 'Yellow'} ${state.totalScore.yel}.`;
+}
+
 // The UI renders every frame. Rewriting innerHTML each time rebuilds the DOM,
 // drops text selection and would re-announce any live region, so markup is
 // only written when it changed.
@@ -77,6 +97,8 @@ export function createUI(root) {
           <div id="challenge-meta"></div>
           <div class="orbit-controls" id="orbit-controls" hidden><span>Drag to orbit · scroll to zoom</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button></div>
           <div class="surface-summary-chip" id="shot-summary">DRAW · IN-TURN · 45% · STONE 1/16</div>
+          <div class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+          <div class="sr-only" id="score-live-region" role="status" aria-live="polite" aria-atomic="true"></div>
           <div class="result-chip" id="result-chip" hidden>
             <div class="result-chip-title" id="result-title"></div>
             <div class="result-chip-detail" id="result-detail"></div>
@@ -344,6 +366,8 @@ export function createUI(root) {
     settingsModal: root.querySelector('#settings-modal'),
     scoreboardTable: root.querySelector('#scoreboard-table'),
     messageList: root.querySelector('#message-list'),
+    liveRegion: root.querySelector('#live-region'),
+    scoreLiveRegion: root.querySelector('#score-live-region'),
     settingsDetail: root.querySelector('#settings-detail'),
     resultChip: root.querySelector('#result-chip'),
     resultTitle: root.querySelector('#result-title'),
@@ -386,6 +410,8 @@ export function createUI(root) {
   });
 
   let lastMetaHtml = '';
+  let lastAnnouncement = null;
+  let lastScoreAnnouncement = null;
   let lastModal = null;
   let modalReturnFocus = null;
 
@@ -472,8 +498,21 @@ export function createUI(root) {
         .filter((message) => !/(renderer|audio|initialized|safe mode|webgl|override|broadcast-channel|multiplayer status|mode ready)/i.test(message))
         .slice(0, 8);
       setHtmlIfChanged(elements.messageList, filteredMessages
-        .map((message) => `<div class="message-item">${message}</div>`)
+        .map((message) => `<div class="message-item">${escapeHtml(message)}</div>`)
         .join(''));
+
+      // Announce through dedicated live regions, written only on change, so the
+      // per frame render never re-reads the whole message list aloud.
+      const announcement = buildAnnouncement(state, activeResult, filteredMessages);
+      if (announcement !== lastAnnouncement && elements.liveRegion) {
+        if (lastAnnouncement !== null) elements.liveRegion.textContent = announcement;
+        lastAnnouncement = announcement;
+      }
+      const scoreAnnouncement = buildScoreAnnouncement(state);
+      if (scoreAnnouncement !== lastScoreAnnouncement && elements.scoreLiveRegion) {
+        if (lastScoreAnnouncement !== null) elements.scoreLiveRegion.textContent = scoreAnnouncement;
+        lastScoreAnnouncement = scoreAnnouncement;
+      }
 
       const activeChallenge = CHALLENGES.find((challenge) => challenge.id === state.selectedChallengeId);
       elements.challengeDetail.textContent = state.gameMode === 'challenge' && activeChallenge
@@ -495,13 +534,13 @@ export function createUI(root) {
           <div class="drawer-meta-card">
             <div class="drawer-meta-row">
               <span class="drawer-badge drawer-badge-${medalClass}">${badgeLabel}</span>
-              ${state.challengeSummary ? `<span class="drawer-meta-copy">${state.challengeSummary}</span>` : ''}
+              ${state.challengeSummary ? `<span class="drawer-meta-copy">${escapeHtml(state.challengeSummary)}</span>` : ''}
             </div>
             <button class="drawer-chip-button drawer-chip-compact" id="challenge-try-again" type="button">Try Again</button>
           </div>
         `;
       } else if (state.gameMode === 'challenge' && activeChallenge) {
-        metaHtml = `<div class="drawer-meta-copy">${activeChallenge.description}</div>`;
+        metaHtml = `<div class="drawer-meta-copy">${escapeHtml(activeChallenge.description)}</div>`;
       } else if (state.gameMode === 'tournament' && state.tournament?.enabled) {
         // --- Tournament bracket display ---
         const bracket = state.tournament;
@@ -513,8 +552,8 @@ export function createUI(root) {
           const isChampion = name === bracket.champion;
           return `
             <div class="tournament-row${isCurrent || isChampion ? ' is-current' : ''}${isOut ? ' is-out' : ''}">
-              <span class="tournament-team">${name}${name === bracket.playerTeam ? ' (You)' : ''}${isChampion ? ' 🏆' : ''}</span>
-              <span class="drawer-badge drawer-badge-neutral">${bracket.wins[name] ?? 0}W</span>
+              <span class="tournament-team">${escapeHtml(name)}${name === bracket.playerTeam ? ' (You)' : ''}${isChampion ? ' 🏆' : ''}</span>
+              <span class="drawer-badge drawer-badge-neutral">${Number(bracket.wins[name] ?? 0)}W</span>
             </div>
           `;
         }).join('');

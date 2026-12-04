@@ -6,8 +6,6 @@ import { createRenderer2D } from './render/renderer2d.js';
 import { createRenderer3D } from './render/renderer3d.js';
 import { createUI } from './render/ui.js';
 import { createAudioManager } from './audio/manager.js';
-import { simulateTrajectory } from './physics/trajectory.js';
-import { createDelivery } from './game/delivery.js';
 import { SHEET } from './physics/constants.js';
 
 function parseRuntimeOptions() {
@@ -36,35 +34,6 @@ function createEffectsService() {
       state.effects.wakeTrail = state.effects.wakeTrail.filter((entry) => now - entry.createdAt < 10000);
       state.effects.sweepTrail = state.effects.sweepTrail.filter((entry) => now - entry.createdAt < 1400);
       state.effects.impacts = state.effects.impacts.filter((entry) => now - entry.createdAt < 900);
-    },
-  };
-}
-
-function createMultiplayerService(state) {
-  let channel = null;
-
-  function ensureChannel() {
-    if (channel || typeof BroadcastChannel === 'undefined') return channel;
-    channel = new BroadcastChannel(`curling-simulator-${state.multiplayer.roomCode}`);
-    channel.addEventListener('message', (event) => {
-      const payload = event.data;
-      if (!payload || payload.type !== 'shot') return;
-      state.multiplayer.transcript.unshift(`Remote shot: aim ${payload.aimX.toFixed(2)}, velocity ${payload.velocity.toFixed(2)}`);
-      state.multiplayer.transcript = state.multiplayer.transcript.slice(0, 6);
-    });
-    return channel;
-  }
-
-  return {
-    sync() {
-      if (state.gameMode === 'multiplayer') {
-        ensureChannel();
-        state.multiplayer.status = channel ? 'broadcast-channel-ready' : 'unsupported';
-      }
-    },
-    sendShot(shot) {
-      const active = ensureChannel();
-      active?.postMessage({ type: 'shot', ...shot });
     },
   };
 }
@@ -110,10 +79,6 @@ function buildTextState(state) {
   });
 }
 
-function createAiAdapter() {
-  return (stones, aimX, velocity, spin, team) => simulateTrajectory(createDelivery(aimX, velocity, spin, team, 'adapter'), stones);
-}
-
 function hasWebGL() {
   try {
     const c = document.createElement('canvas');
@@ -153,8 +118,6 @@ function mount() {
   }
   const audio = createAudioManager(state);
   const effects = createEffectsService();
-  const multiplayer = createMultiplayerService(state);
-  globalThis.simulateTrajectory = createAiAdapter();
 
   const renderBridge = {
     resize() {
@@ -175,7 +138,6 @@ function mount() {
       renderer2d.sync(currentState);
       if (use3d) renderer3d.sync(currentState, movingStone);
       audio.updateMotion(currentState, movingStone, currentState.sweeping);
-      multiplayer.sync();
     },
     render() {
       if (renderBridge.uses3d(state)) renderer3d.render();

@@ -1,4 +1,4 @@
-import { SHEET as PLAYING_SHEET } from '../../physics/constants.js';
+import { PHYSICS, SHEET as PLAYING_SHEET } from '../../physics/constants.js';
 
 // Render dimensions follow the physics sheet so the drawn lines are the lines
 // the rules use.
@@ -7,7 +7,12 @@ export const SHEET = Object.freeze({
   width: 5.0,
   iceWidth: PLAYING_SHEET.WIDTH,
   hackToTee: PLAYING_SHEET.TEE_Y,
-  houseRadii: [0.15, 0.61, 1.22, 1.83],
+  houseRadii: [
+    PLAYING_SHEET.BUTTON_RADIUS,
+    PLAYING_SHEET.FOUR_FOOT_RADIUS,
+    PLAYING_SHEET.EIGHT_FOOT_RADIUS,
+    PLAYING_SHEET.HOUSE_RADIUS,
+  ],
   boardHeight: 0.35,
   boardThickness: 0.12,
   boardInset: 0.06,
@@ -15,7 +20,7 @@ export const SHEET = Object.freeze({
 });
 
 export const STONE = Object.freeze({
-  radius: 0.1455,
+  radius: PHYSICS.STONE_RADIUS,
   height: 0.114,
   runningBandRadius: 0.065,
   runningBandInset: 0.013,

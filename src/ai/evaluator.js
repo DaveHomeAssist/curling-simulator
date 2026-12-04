@@ -5,9 +5,12 @@ import { clearedHogLine } from '../physics/bounds.js';
 const HOUSE_CENTER = { x: 0, y: SHEET.TEE_Y };
 const HOUSE_RADIUS = SHEET.HOUSE_RADIUS;
 // Four foot ring: the evaluator treats anything inside it as a made draw.
-const FOUR_FOOT_RADIUS = 0.61;
+const FOUR_FOOT_RADIUS = SHEET.FOUR_FOOT_RADIUS;
+const EIGHT_FOOT_RADIUS = SHEET.EIGHT_FOOT_RADIUS;
 const HOG_LINE_Y = SHEET.HOG_LINE_Y;
 const TOUCH_TOLERANCE = 0.31;
+// Points per metre a resting stone sits inside the house edge.
+const BUTTON_PULL = 30;
 
 function cloneValue(value) {
   if (typeof structuredClone === 'function') {
@@ -22,13 +25,11 @@ function getDistance(stone) {
   return Math.hypot(dx, dy);
 }
 
+// The runner is always passed in. There is no global fallback, so the AI can
+// only ever plan with the runner the caller built for this turn.
 function getRunner(simulateTrajectory) {
   if (typeof simulateTrajectory === 'function') {
     return simulateTrajectory;
-  }
-  const fallback = globalThis.simulateTrajectory;
-  if (typeof fallback === 'function') {
-    return fallback;
   }
   throw new Error('evaluateShot requires a simulateTrajectory function.');
 }
@@ -116,7 +117,7 @@ function classifyShot({ opponentRemoved, ownRemoved, finalDistance, touchedStone
   if (finalDistance <= FOUR_FOOT_RADIUS) {
     return 'draw';
   }
-  if (finalDistance <= 1.22) {
+  if (finalDistance <= EIGHT_FOOT_RADIUS) {
     return 'freeze';
   }
   if (finalDistance <= HOUSE_RADIUS) {
@@ -149,6 +150,13 @@ export function evaluateShot(stones, aimX, velocity, spin, team, simulateTraject
 
   if (finalDistance <= FOUR_FOOT_RADIUS) {
     score += 200;
+  }
+
+  // Closer to the button is better, as on a real sheet: without this every
+  // stone inside the four foot scores the same and the AI settles for the
+  // first draw it finds at the edge of the rings.
+  if (finalStone && stoneIsAlive(finalStone) && finalDistance <= HOUSE_RADIUS) {
+    score += (HOUSE_RADIUS - finalDistance) * BUTTON_PULL;
   }
 
   if (hasFrontGuard(allStones, team) && finalDistance > HOUSE_RADIUS) {

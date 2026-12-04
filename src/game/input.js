@@ -15,6 +15,7 @@ import {
   toggleModal,
 } from './state.js';
 import { CHALLENGES } from './challenges.js';
+import { AIM_LIMIT } from './delivery.js';
 
 const PRESET_KEYS = {
   Digit1: 'guard',
@@ -42,7 +43,7 @@ export function bindInput(state, elements, services) {
 
   function pointerToAim(event) {
     const { normalizedX } = pointerPosition(event);
-    setAim(state, normalizedX * 2.25);
+    setAim(state, normalizedX * AIM_LIMIT);
   }
 
   function canStartCharge(position) {

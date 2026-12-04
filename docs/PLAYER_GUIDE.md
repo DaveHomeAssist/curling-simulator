@@ -6,7 +6,7 @@ Curling is played in **ends** (like innings). Each end, two teams alternate thro
 
 ## Throwing a stone
 
-1. **Aim** — Drag on the ice to place your broom (target line). Fine-tune with `←`/`→` or `A`/`D`.
+1. **Aim** — Drag on the ice to place your broom (target line). Fine-tune with `←`/`→` or `A`/`D`. The stone slides straight at the broom and then curls off it, so for a draw to the button hold the broom about a metre to the side the stone curls away from.
 2. **Shot type** — Pick Draw, Guard, Freeze, Control, Takeout, or Peel. Each has a different default weight (speed). Number keys `1`–`5` also select a preset (Guard, Draw, Control, Takeout, Peel).
 3. **Turn (handle)** — Choose In-turn or Out-turn — this sets the direction the stone curls. `Q` = In-turn, `E` = Out-turn.
 4. **Charge** — Arm the shot (`Space`, or the CHARGE button), then hold. The power meter oscillates up and down; release when the fill matches the weight you want.

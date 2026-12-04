@@ -24,8 +24,11 @@ describe('evaluateShot', () => {
     const result = evaluateShot(stones, 0.1, 3.2, 1, 'red', runner);
 
     expect(stones).toEqual(snapshot);
-    expect(result).toEqual({
-      value: 230, // boardDelta(1)*140 + teamInHouse(1)*30 + proximity bonus 60
+    // 230 as before, plus 30 points per metre inside the house edge.
+    const finalDistance = Math.hypot(0.01, at(23.48) - SHEET.TEE_Y);
+    expect(result.value).toBeCloseTo(230 + (SHEET.HOUSE_RADIUS - finalDistance) * 30, 6);
+    expect({ ...result, value: 230 }).toEqual({
+      value: 230,
       type: 'draw',
       finalPos: { x: 0.01, y: at(23.48) },
       stonesRemoved: 0,

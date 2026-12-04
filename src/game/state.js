@@ -1,6 +1,6 @@
 import { SHOT_PRESETS } from './shotPresets.js';
 import { createStone } from '../physics/stone.js';
-import { createDelivery } from './delivery.js';
+import { AIM_LIMIT, createDelivery } from './delivery.js';
 import { simulateTrajectory } from '../physics/trajectory.js';
 import { calcScore } from '../physics/scoring.js';
 import { SHEET, PHYSICS } from '../physics/constants.js';
@@ -19,10 +19,6 @@ function makeScoreboard() {
     red: [],
     yel: [],
   };
-}
-
-function randomRoomCode() {
-  return Math.random().toString(36).slice(2, 6).toUpperCase();
 }
 
 function getChallengeSetupStoneId(stone, index) {
@@ -267,14 +263,10 @@ export function createGameState() {
       eliminated: [],
       champion: null,
     },
+    // Multiplayer is local hot seat: both teams throw from this device.
     multiplayer: {
       enabled: false,
       status: 'offline',
-      role: 'local',
-      roomCode: randomRoomCode(),
-      peerId: null,
-      queue: [],
-      transcript: [],
     },
     audio: {
       enabled: true,
@@ -297,6 +289,8 @@ export function createGameState() {
     },
     modal: null,
     dirtyPreview: true,
+    previewKey: null,
+    previewAt: null,
     needsRenderSync: true,
     turnStartedAt: 0,
     lastStoneSettledAt: 0,
@@ -337,8 +331,7 @@ export function setRenderer(state, renderer) {
 }
 
 export function setAim(state, x) {
-  const halfWidth = SHEET.WIDTH / 2 - PHYSICS.STONE_RADIUS * 1.15;
-  state.aimX = Math.max(-halfWidth, Math.min(halfWidth, x));
+  state.aimX = Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, x));
   state.dirtyPreview = true;
 }
 
@@ -458,10 +451,6 @@ export function getMovingStone(state) {
 }
 
 export function isHumanTurn(state) {
-  if (state.gameMode === 'multiplayer' && state.multiplayer.enabled) {
-    return state.multiplayer.role !== 'remote';
-  }
-
   if (state.gameMode === 'practice' || state.gameMode === 'challenge') {
     return true;
   }
@@ -469,14 +458,46 @@ export function isHumanTurn(state) {
   return !(state.ai.enabled && state.currentTeam === 'yel');
 }
 
-export function updatePreview(state) {
+// The preview line is a full sheet simulation, so while the charge meter runs
+// it is redrawn at most this often instead of on every fixed step.
+export const PREVIEW_INTERVAL_MS = 66;
+
+function previewKey(state, baseVelocity) {
+  const stones = state.stones
+    .map((stone) => `${stone.id}:${stone.x.toFixed(3)}:${stone.y.toFixed(3)}:${stone.removed ? 1 : 0}`)
+    .join('|');
+  return [
+    state.aimX.toFixed(4),
+    baseVelocity.toFixed(4),
+    state.spin,
+    state.currentTeam,
+    state.pebbleWear.toFixed(5),
+    stones,
+  ].join('#');
+}
+
+export function updatePreview(state, now = state.clock) {
   if (!state.dirtyPreview || state.mode === 'travel') return state.preview;
 
   const preset = state.weightPresets[state.selectedWeight];
   const baseVelocity = preset.velocity * (0.6 + state.powerCharge * 0.75);
+  const key = previewKey(state, baseVelocity);
+  if (key === state.previewKey && state.preview.length > 0) {
+    state.dirtyPreview = false;
+    return state.preview;
+  }
+  const recent = Number.isFinite(now) && Number.isFinite(state.previewAt)
+    && now >= state.previewAt && now - state.previewAt < PREVIEW_INTERVAL_MS;
+  if (recent && state.preview.length > 0) {
+    // Stay dirty so the next step after the interval draws the latest inputs.
+    return state.preview;
+  }
+
   const proto = createDelivery(state.aimX, baseVelocity, state.spin, state.currentTeam, 'preview');
   const sim = simulateTrajectory(proto, state.stones, { pebbleWear: state.pebbleWear });
   state.preview = sim.trajectory;
+  state.previewKey = key;
+  state.previewAt = now;
   state.dirtyPreview = false;
   return state.preview;
 }
@@ -717,7 +738,7 @@ export function startMode(state, mode) {
   state.stonesRemainingByTeam = mode === 'practice' ? { red: 99, yel: 0 } : mode === 'challenge' ? { red: 1, yel: 0 } : { red: 8, yel: 8 };
   state.ai.enabled = mode !== 'practice' && mode !== 'challenge' && mode !== 'multiplayer';
   state.multiplayer.enabled = mode === 'multiplayer';
-  state.multiplayer.status = mode === 'multiplayer' ? 'local-lobby' : 'offline';
+  state.multiplayer.status = mode === 'multiplayer' ? 'hot-seat' : 'offline';
   state.shotTypeCommitted = false;
   state.turnCommitted = false;
   state.tournament.enabled = mode === 'tournament';

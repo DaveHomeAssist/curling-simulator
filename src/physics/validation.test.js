@@ -126,7 +126,8 @@ describe('collision plausibility', () => {
     const shooter = createStone(0, 2.0, 0, 'red', 0);
     shooter.y = 20;
     const target = createStone(0, 0, 0, 'yel', 1);
-    target.y = 20 + PHYSICS.STONE_RADIUS * 2 - 0.01;
+    // Just inside contact: centres 1 mm closer than two radii.
+    target.y = 20 + Math.sqrt((PHYSICS.STONE_RADIUS * 2 - 0.001) ** 2 - 0.1 ** 2);
     target.moving = false;
 
     resolveChain([shooter, target]);
@@ -142,7 +143,8 @@ describe('collision plausibility', () => {
     const shooter = createStone(0, 2.0, 0.5, 'red', 0);
     shooter.y = 20;
     const target = createStone(0.1, 0, 0, 'yel', 1);
-    target.y = 20 + PHYSICS.STONE_RADIUS * 2 - 0.01;
+    // Just inside contact: centres 1 mm closer than two radii.
+    target.y = 20 + Math.sqrt((PHYSICS.STONE_RADIUS * 2 - 0.001) ** 2 - 0.1 ** 2);
     target.moving = false;
 
     resolveChain([shooter, target]);

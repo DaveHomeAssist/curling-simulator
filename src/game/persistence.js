@@ -61,6 +61,7 @@ export function buildSnapshot(state) {
     selectedWeight: state.selectedWeight,
     spin: state.spin,
     aimX: state.aimX,
+    pebbleWear: state.pebbleWear,
     selectedChallengeId: state.selectedChallengeId,
     challengeResult: state.challengeResult,
     challengeSummary: state.challengeSummary,
@@ -93,6 +94,10 @@ export function applySnapshot(state, snapshot) {
   state.selectedWeight = snapshot.selectedWeight;
   state.spin = snapshot.spin;
   state.aimX = snapshot.aimX;
+  // Saves made before wear was stored resume on freshly pebbled ice.
+  if (Number.isFinite(snapshot.pebbleWear)) {
+    state.pebbleWear = Math.max(0, Math.min(1, snapshot.pebbleWear));
+  }
   state.selectedChallengeId = snapshot.selectedChallengeId;
   state.challengeResult = snapshot.challengeResult;
   state.challengeSummary = snapshot.challengeSummary ?? '';

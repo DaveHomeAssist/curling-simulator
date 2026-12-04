@@ -5,9 +5,16 @@ import { evaluateShot } from '../ai/evaluator.js';
 import { buildAiTrajectoryRunner } from '../ai/planner.js';
 import { createAiPlanner } from '../ai/aiPlanner.js';
 import { applyHogRule, enforceSheetBounds, eventsTouch } from '../physics/bounds.js';
-import { SHEET } from '../physics/constants.js';
+import { PHYSICS, SHEET } from '../physics/constants.js';
 
 const FIXED_DT = 1 / 120;
+
+// A stone is still running until physics stops it (stone.moving), the same
+// test the trajectory simulator uses, so a slow creeping stone is never frozen
+// early by a per axis speed check.
+export function isLive(stone) {
+  return Boolean(stone && stone.moving && !stone.removed && stone.inPlay !== false);
+}
 
 export { buildAiTrajectoryRunner };
 
@@ -47,10 +54,10 @@ export function createLoop(state, services) {
         // Accumulate pebble wear from stone travel
         const stoneSpeed = Math.hypot(stone.vx, stone.vy);
         if (stoneSpeed > 0.05) {
-          state.pebbleWear = Math.min(1, state.pebbleWear + 0.0003 * stoneSpeed * dt);
+          state.pebbleWear = Math.min(1, state.pebbleWear + PHYSICS.PEBBLE_WEAR_RATE * stoneSpeed * dt);
         }
         enforceSheetBounds(stone);
-        hadMotion ||= Math.abs(stone.vx) > 0.01 || Math.abs(stone.vy) > 0.01;
+        hadMotion ||= isLive(stone);
       }
 
       const events = resolveChain(state.stones);
@@ -76,7 +83,7 @@ export function createLoop(state, services) {
         }
       }
 
-      if (!hadMotion && !state.stones.some((stone) => Math.abs(stone.vx) > 0.01 || Math.abs(stone.vy) > 0.01)) {
+      if (!hadMotion && !state.stones.some(isLive)) {
         const deliveredStone = state.stones.find((stone) => stone.id === state.lastReleased);
         if (applyHogRule(deliveredStone, state.deliveredTouched)) {
           state.stats.hogViolations += 1;

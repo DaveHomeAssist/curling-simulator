@@ -33,7 +33,10 @@ export const SHEET = deepFreeze({
   TEE_Y: HACK_TO_TEE + TEE_TO_TEE,
   BACK_LINE_Y: HACK_TO_TEE + TEE_TO_TEE + TEE_TO_BACK,
   FAR_HACK_Y: HACK_TO_TEE + TEE_TO_TEE + HACK_TO_TEE,
+  // WCF ring radii, outside edge: 12 foot (the house), 8 foot, 4 foot, button.
   HOUSE_RADIUS: 1.829,
+  EIGHT_FOOT_RADIUS: 1.219,
+  FOUR_FOOT_RADIUS: 0.61,
   BUTTON_RADIUS: 0.152,
 });
 

@@ -1,8 +1,7 @@
 import { SHOT_PRESETS } from '../game/shotPresets.js';
-import { SHEET } from '../physics/constants.js';
+import { AIM_LIMIT } from '../game/delivery.js';
 import { evaluateShot } from './evaluator.js';
 
-const SHEET_WIDTH = SHEET.WIDTH;
 const DIFFICULTY = {
   club: { samples: 20, aimNoise: 0.3, velocityNoise: 0.15 },
   regional: { samples: 28, aimNoise: 0.15, velocityNoise: 0.08 },
@@ -65,7 +64,7 @@ function normalizeDifficulty(difficulty) {
 }
 
 function clampAim(aimX) {
-  return Math.max(-SHEET_WIDTH / 2 + 0.2, Math.min(SHEET_WIDTH / 2 - 0.2, aimX));
+  return Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, aimX));
 }
 
 // Difficulty is execution error, as for a human thrower: the AI reads the
@@ -89,7 +88,7 @@ export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot
     team,
     difficulty,
   }));
-  const aimPositions = buildSamples(config.samples, -(SHEET_WIDTH / 2) + 0.2, SHEET_WIDTH / 2 - 0.2);
+  const aimPositions = buildSamples(config.samples, -AIM_LIMIT, AIM_LIMIT);
   const spinOptions = [-1, 1];
 
   let best = null;
