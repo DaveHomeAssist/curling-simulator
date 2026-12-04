@@ -17,6 +17,7 @@ import { planAiShot, buildAiTrajectoryRunner } from '../ai/planner.js';
 import { createContinuousRumble, createContinuousScrape, createScrape } from '../audio/generators.js';
 import { createAudioManager } from '../audio/manager.js';
 import { SHEET as RENDER_SHEET } from '../render/models/constants.js';
+import { CAMERA_POSES, toSceneX } from '../render/renderer3d.js';
 import { buildStone } from '../test/buildStone.js';
 
 const readText = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -213,5 +214,14 @@ describe('Batch 4: Smoke script, favicon, print, and compact viewport CSS', () =
     expect(css).toContain('@media print');
     expect(css).toContain('@media (max-height:360px)');
     expect(css).toContain('.ultrawide-rail');
+  });
+
+  it('centers delivery camera behind the release line and maps left/right cleanly in 3D', () => {
+    expect(CAMERA_POSES.delivery.position[0]).toBe(0);
+    expect(CAMERA_POSES.delivery.position[2]).toBeLessThan(SHEET.NEAR_HOG_LINE_Y);
+    expect(CAMERA_POSES.house.position[2]).toBeLessThan(SHEET.TEE_Y);
+    // In right-handed Three.js looking toward +Z, +X is screen-left, so physics x < 0 ("left") maps to +X.
+    expect(toSceneX(-1.5)).toBe(1.5);
+    expect(toSceneX(1.5)).toBe(-1.5);
   });
 });

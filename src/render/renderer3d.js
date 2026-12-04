@@ -8,19 +8,27 @@ import { watchContextLoss } from './contextLoss.js';
 
 // Poses are placed relative to the release point and the far tee so they
 // follow the sheet geometry.
+// Note: Three.js is right-handed (+Y up, +Z downsheet), so looking toward +Z
+// puts +X on the screen's left and -X on the screen's right. We map physics x
+// to sceneX = -x so negative x ("left") renders on the left and positive x
+// ("right", clockwise in-turn curl) renders on the right.
 const RELEASE_Z = SHEET.NEAR_HOG_LINE_Y;
 const TEE_Z = SHEET.TEE_Y;
-const CAMERA_POSES = {
-  delivery: { position: [6, 8, RELEASE_Z + 8.5], target: [0, 0.18, TEE_Z - 3.5] },
-  follow: { position: [0, 4.7, RELEASE_Z - 6], target: [0, 0.18, RELEASE_Z + 14] },
-  house: { position: [0, 10.5, TEE_Z], target: [0, 0, TEE_Z] },
-  broadcast: { position: [7.8, 6.6, TEE_Z - 3.5], target: [0, 0, TEE_Z + 0.5] },
+export const CAMERA_POSES = {
+  delivery: { position: [0, 3.4, RELEASE_Z - 6.0], target: [0, 0.18, TEE_Z - 2.0] },
+  follow: { position: [0, 2.8, RELEASE_Z - 6.5], target: [0, 0.18, RELEASE_Z + 8] },
+  house: { position: [0, 9.2, TEE_Z - 3.6], target: [0, 0, TEE_Z] },
+  broadcast: { position: [-7.5, 6.2, TEE_Z - 5.5], target: [0, 0, TEE_Z] },
   free: { position: [0, 9, RELEASE_Z + 7.5], target: [0, 0, TEE_Z - 3.5] },
 };
 
+export function toSceneX(worldX) {
+  return -(worldX ?? 0);
+}
+
 function worldToScene(stone) {
   return {
-    x: stone.x,
+    x: toSceneX(stone.x),
     y: 0.145,
     z: stone.y,
   };
@@ -50,8 +58,8 @@ export function createRenderer3D(container) {
   scene.fog = new THREE.Fog(0xc5d9df, 35, 100);
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  camera.position.set(6, 8, 9);
-  camera.lookAt(0, 0.18, 20);
+  camera.position.set(...CAMERA_POSES.delivery.position);
+  camera.lookAt(...CAMERA_POSES.delivery.target);
 
   let renderer;
   try {
@@ -336,12 +344,19 @@ export function createRenderer3D(container) {
       return;
     }
     const pose = CAMERA_POSES[state.cameraMode] ?? CAMERA_POSES.delivery;
-    const focusZ = movingStone ? movingStone.y : pose.target[2];
-    const focusX = movingStone ? movingStone.x * 0.3 : pose.target[0];
+    const isFollow = state.cameraMode === 'follow' && Boolean(movingStone);
+    const focusZ = isFollow
+      ? Math.min(movingStone.y + 6.0, TEE_Z + 1.0)
+      : movingStone && state.cameraMode !== 'delivery'
+        ? movingStone.y
+        : pose.target[2];
+    const focusX = movingStone && state.cameraMode !== 'delivery'
+      ? toSceneX(movingStone.x) * 0.35
+      : pose.target[0];
     const desired = new THREE.Vector3(
-      pose.position[0] + (state.cameraMode === 'follow' && movingStone ? movingStone.x * 0.24 : 0),
+      isFollow ? toSceneX(movingStone.x) * 0.35 : pose.position[0],
       pose.position[1],
-      pose.position[2] + (state.cameraMode === 'follow' && movingStone ? movingStone.y - RELEASE_Z - 12 : 0),
+      isFollow ? Math.min(movingStone.y - 6.5, TEE_Z - 9.0) : pose.position[2],
     );
     camera.position.lerp(desired, 0.08);
     camera.lookAt(focusX, pose.target[1], focusZ);
@@ -370,7 +385,7 @@ export function createRenderer3D(container) {
     // Project the 3D skip broom position at the far tee into surface screen coordinates.
     if (lastSize && lastSize.width > 0 && lastSize.height > 0) {
       camera.updateMatrixWorld();
-      broomWorldVec.set(state.aimX, 0.05, SHEET.TEE_Y).project(camera);
+      broomWorldVec.set(toSceneX(state.aimX), 0.05, SHEET.TEE_Y).project(camera);
       const visible = broomWorldVec.z >= -1 && broomWorldVec.z <= 1;
       state.broomScreen = {
         x: (broomWorldVec.x * 0.5 + 0.5) * lastSize.width,
@@ -400,7 +415,7 @@ export function createRenderer3D(container) {
       const pos = removed ? getDeadStoneSlot(state.stones, stone) : worldToScene(stone);
       mesh.position.set(pos.x, pos.y, pos.z);
       if (!removed && stone.moving) {
-        mesh.rotation.y = (mesh.rotation.y + (stone.omega ?? 0) * frameDt * 2.4) % (Math.PI * 2);
+        mesh.rotation.y = (mesh.rotation.y - (stone.omega ?? 0) * frameDt * 2.4) % (Math.PI * 2);
       }
       mesh.visible = true;
       mesh.scale.setScalar(removed ? 0.9 : 1);
@@ -421,7 +436,7 @@ export function createRenderer3D(container) {
     if (state.preview?.length > 1 && state.mode !== 'travel') {
       if (lastPreview !== state.preview) {
         lastPreview = state.preview;
-        const points = state.preview.map((point) => new THREE.Vector3(point.x, 0.03, point.y));
+        const points = state.preview.map((point) => new THREE.Vector3(toSceneX(point.x), 0.03, point.y));
         aimLine.geometry.dispose();
         aimLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
         aimLine.computeLineDistances();
@@ -436,7 +451,7 @@ export function createRenderer3D(container) {
     // --- Sweep particles (spawn ahead of the moving stone) ---
     if (state.sweeping && state.mode === 'travel') {
       const lastSweep = state.effects.sweepTrail.at(-1);
-      const cx = lastSweep?.x ?? movingStone?.x ?? state.aimX;
+      const cx = toSceneX(lastSweep?.x ?? movingStone?.x ?? state.aimX);
       const cz = lastSweep?.y ?? (movingStone ? movingStone.y + 0.35 : SHEET.TEE_Y - 1.5);
       const pos = sweepGeometry.attributes.position;
       for (let i = 0; i < SWEEP_COUNT; i += 1) {
@@ -463,7 +478,7 @@ export function createRenderer3D(container) {
         const pt = trail[trail.length - count + i];
         const age = now - pt.createdAt;
         const t = Math.max(0, 1 - age / WAKE_TTL);
-        wakePos.setXYZ(i, pt.x, 0.012, pt.y);
+        wakePos.setXYZ(i, toSceneX(pt.x), 0.012, pt.y);
         wakeCol.setXYZ(i, t * 0.4, t * 0.85, t * 0.9);
       }
       wakePos.needsUpdate = true;
@@ -487,7 +502,7 @@ export function createRenderer3D(container) {
       const stoneA = state.stones.find((s) => s.id === impact.pair[0]);
       const stoneB = state.stones.find((s) => s.id === impact.pair[1]);
       if (!stoneA && !stoneB) continue;
-      const fx = stoneA && stoneB ? (stoneA.x + stoneB.x) / 2 : (stoneA ?? stoneB).x;
+      const fx = toSceneX(stoneA && stoneB ? (stoneA.x + stoneB.x) / 2 : (stoneA ?? stoneB).x);
       const fz = stoneA && stoneB ? (stoneA.y + stoneB.y) / 2 : (stoneA ?? stoneB).y;
       // Grab an idle or oldest pool slot
       const slot = impactPool.find((mesh) => !mesh.visible) ?? impactPool.reduce((oldest, mesh) => mesh.userData.startAt < oldest.userData.startAt ? mesh : oldest);
