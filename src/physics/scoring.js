@@ -4,6 +4,12 @@ export function distToTee(stone) {
   return Math.hypot(stone.x, stone.y - SHEET.TEE_Y);
 }
 
+// A stone counts when any part of it is over the house, so its edge rather
+// than its center decides.
+export function isInHouse(stone) {
+  return distToTee(stone) <= SHEET.HOUSE_RADIUS + (stone.radius ?? PHYSICS.STONE_RADIUS);
+}
+
 export function isInPlay(stone) {
   if (!stone || stone.removed) {
     return false;
@@ -14,7 +20,7 @@ export function isInPlay(stone) {
 
 export function calcScore(stones) {
   const inPlay = stones.filter(isInPlay);
-  const inHouse = inPlay.filter((stone) => distToTee(stone) <= SHEET.HOUSE_RADIUS);
+  const inHouse = inPlay.filter(isInHouse);
 
   if (inHouse.length === 0) {
     return { team: null, points: 0 };

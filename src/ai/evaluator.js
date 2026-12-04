@@ -1,3 +1,5 @@
+import { isInHouse } from '../physics/scoring.js';
+
 const HOUSE_CENTER = { x: 0, y: 23.47 };
 const HOUSE_RADIUS = 1.83;
 const BUTTON_RADIUS = 0.61;
@@ -57,7 +59,7 @@ function countInHouse(stones, team) {
     if (!normalized.inPlay || normalized.team !== team) {
       return count;
     }
-    return normalized.distance <= HOUSE_RADIUS ? count + 1 : count;
+    return isInHouse(stone) ? count + 1 : count;
   }, 0);
 }
 
@@ -66,7 +68,7 @@ function stoneIsAlive(stone) {
 }
 
 function scoreBoard(stones, team) {
-  const alive = stones.filter((stone) => stoneIsAlive(stone) && getDistance(stone) <= HOUSE_RADIUS);
+  const alive = stones.filter((stone) => stoneIsAlive(stone) && isInHouse(stone));
   if (alive.length === 0) return 0;
   const sorted = [...alive].sort((a, b) => getDistance(a) - getDistance(b));
   const leader = sorted[0]?.team;

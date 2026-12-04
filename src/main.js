@@ -7,8 +7,8 @@ import { createRenderer3D } from './render/renderer3d.js';
 import { createUI } from './render/ui.js';
 import { createAudioManager } from './audio/manager.js';
 import { simulateTrajectory } from './physics/trajectory.js';
-import { createStone } from './physics/stone.js';
-import { PHYSICS, SHEET } from './physics/constants.js';
+import { createDelivery } from './game/delivery.js';
+import { SHEET } from './physics/constants.js';
 
 function parseRuntimeOptions() {
   const params = new URLSearchParams(window.location.search);
@@ -110,12 +110,7 @@ function buildTextState(state) {
 }
 
 function createAiAdapter() {
-  return (stones, aimX, velocity, spin, team) => {
-    const delivered = createStone(aimX * 0.24, velocity, spin * 2.2, team, 'adapter');
-    delivered.y = SHEET.HACK_Y + PHYSICS.STONE_RADIUS * 3.2;
-    delivered.vx = aimX * 0.06;
-    return simulateTrajectory(delivered, stones);
-  };
+  return (stones, aimX, velocity, spin, team) => simulateTrajectory(createDelivery(aimX, velocity, spin, team, 'adapter'), stones);
 }
 
 function hasWebGL() {

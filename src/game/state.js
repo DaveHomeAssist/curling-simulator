@@ -1,5 +1,6 @@
 import { SHOT_PRESETS } from './shotPresets.js';
 import { createStone } from '../physics/stone.js';
+import { createDelivery } from './delivery.js';
 import { simulateTrajectory } from '../physics/trajectory.js';
 import { calcScore } from '../physics/scoring.js';
 import { SHEET, PHYSICS } from '../physics/constants.js';
@@ -11,7 +12,6 @@ const DEFAULT_TEAMS = {
 };
 
 const CAMERA_SEQUENCE = ['delivery', 'follow', 'house', 'broadcast', 'free'];
-const RELEASE_SPIN = 2.2;
 const STONE_CONTACT_EPSILON = PHYSICS.STONE_RADIUS * 2.15;
 
 function makeScoreboard() {
@@ -424,11 +424,8 @@ export function releaseShot(state, now = state.clock ?? performance.now()) {
 
   const preset = state.weightPresets[state.selectedWeight];
   const baseVelocity = preset.velocity * (0.6 + state.powerCharge * 0.75);
-  const releaseY = SHEET.HACK_Y + PHYSICS.STONE_RADIUS * 3.2;
-  const x0 = state.aimX * 0.24;
-  const stone = createStone(x0, baseVelocity, state.spin * RELEASE_SPIN, state.currentTeam, state.shotNumber);
+  const stone = createDelivery(state.aimX, baseVelocity, state.spin, state.currentTeam, state.shotNumber);
 
-  stone.y = releaseY;
   stone.releasedAt = now;
   stone.throwWeight = state.selectedWeight;
 
@@ -475,9 +472,8 @@ export function updatePreview(state) {
 
   const preset = state.weightPresets[state.selectedWeight];
   const baseVelocity = preset.velocity * (0.6 + state.powerCharge * 0.75);
-  const proto = createStone(state.aimX * 0.24, baseVelocity, state.spin * RELEASE_SPIN, state.currentTeam, 'preview');
-  proto.y = SHEET.HACK_Y + PHYSICS.STONE_RADIUS * 3.2;
-  const sim = simulateTrajectory(proto, state.stones);
+  const proto = createDelivery(state.aimX, baseVelocity, state.spin, state.currentTeam, 'preview');
+  const sim = simulateTrajectory(proto, state.stones, { pebbleWear: state.pebbleWear });
   state.preview = sim.trajectory;
   state.dirtyPreview = false;
   return state.preview;

@@ -1,5 +1,6 @@
 import { PHYSICS } from './constants.js';
 import { resolveChain } from './collision.js';
+import { enforceSheetBounds } from './bounds.js';
 import { createStone, stepPhysics } from './stone.js';
 
 function cloneStone(stone) {
@@ -27,6 +28,7 @@ export function simulateTrajectory(initialStone, stones, options = {}) {
   const dt = options.dt ?? PHYSICS.TIME_STEP;
   const maxTime = options.maxTime ?? PHYSICS.MAX_SIM_TIME;
   const sweepingOption = options.sweeping ?? false;
+  const pebbleWear = options.pebbleWear ?? 0;
 
   const delivered = createStone(
     initialStone.x,
@@ -50,7 +52,8 @@ export function simulateTrajectory(initialStone, stones, options = {}) {
 
     for (const stone of world) {
       if (isMoving(stone)) {
-        stepPhysics(stone, dt, Boolean(sweeping && stone.id === releasedStoneId));
+        stepPhysics(stone, dt, Boolean(sweeping && stone.id === releasedStoneId), pebbleWear);
+        enforceSheetBounds(stone);
       }
     }
 
