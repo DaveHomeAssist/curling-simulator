@@ -13,8 +13,19 @@ function setValue(node, value) {
   node.value = value;
 }
 
+const noiseBufferCache = new WeakMap();
+
 function buildNoiseBuffer(audioCtx, durationSeconds, color = 'white') {
   const sampleRate = audioCtx.sampleRate ?? 44100;
+  const cacheKey = `${color}:${durationSeconds}:${sampleRate}`;
+  let ctxCache = noiseBufferCache.get(audioCtx);
+  if (!ctxCache) {
+    ctxCache = new Map();
+    noiseBufferCache.set(audioCtx, ctxCache);
+  }
+  if (ctxCache.has(cacheKey)) {
+    return ctxCache.get(cacheKey);
+  }
   const length = Math.max(1, Math.floor(sampleRate * durationSeconds));
   const buffer = audioCtx.createBuffer(1, length, sampleRate);
   const channel = buffer.getChannelData(0);
@@ -29,7 +40,17 @@ function buildNoiseBuffer(audioCtx, durationSeconds, color = 'white') {
       channel[index] = white * 0.35;
     }
   }
+  ctxCache.set(cacheKey, buffer);
   return buffer;
+}
+
+function rampParam(param, value, time = 0, timeConstant = 0.03) {
+  if (!param) return;
+  if (typeof param.setTargetAtTime === 'function') {
+    param.setTargetAtTime(value, time, timeConstant);
+    return;
+  }
+  setValue(param, value);
 }
 
 function makePlayable(node, source) {
@@ -73,6 +94,81 @@ export function createScrape(audioCtx, velocity) {
   return makePlayable(gain, source);
 }
 
+export function createContinuousRumble(audioCtx) {
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  oscillator.type = 'sine';
+  oscillator.frequency.value = 60;
+  setValue(gain.gain, 0.0001);
+  oscillator.connect(gain);
+  let started = false;
+  let lastGain = 0;
+  let lastFreq = 60;
+  return {
+    node: gain,
+    start(time = 0) {
+      if (started) return;
+      started = true;
+      oscillator.start(time);
+    },
+    update(velocity, active, time = audioCtx.currentTime ?? 0) {
+      const targetFreq = 60 + clamp((velocity ?? 0) * 12, 0, 60);
+      const targetGain = active ? 0.02 + clamp(velocity ?? 0, 0, 8) * 0.025 : 0.0001;
+      if (Math.abs(targetFreq - lastFreq) > 0.5) {
+        rampParam(oscillator.frequency, targetFreq, time, 0.04);
+        lastFreq = targetFreq;
+      }
+      if (Math.abs(targetGain - lastGain) > 0.0005) {
+        rampParam(gain.gain, targetGain, time, active ? 0.03 : 0.05);
+        lastGain = targetGain;
+      }
+    },
+    stop(time = 0) {
+      try { oscillator.stop(time); } catch (_) { /* already stopped */ }
+    },
+  };
+}
+
+export function createContinuousScrape(audioCtx) {
+  const source = audioCtx.createBufferSource();
+  const filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+  source.buffer = buildNoiseBuffer(audioCtx, 1, 'white');
+  source.loop = true;
+  filter.type = 'bandpass';
+  filter.frequency.value = 2000;
+  filter.Q.value = 0.9;
+  setValue(gain.gain, 0.0001);
+  source.connect(filter);
+  filter.connect(gain);
+  let started = false;
+  let lastGain = 0;
+  let lastFreq = 2000;
+  return {
+    node: gain,
+    start(time = 0) {
+      if (started) return;
+      started = true;
+      source.start(time);
+    },
+    update(velocity, active, time = audioCtx.currentTime ?? 0) {
+      const targetFreq = 2000 + clamp((velocity ?? 0) * 300, 0, 4000);
+      const targetGain = active ? 0.04 + clamp(velocity ?? 0, 0, 8) * 0.03 : 0.0001;
+      if (Math.abs(targetFreq - lastFreq) > 10) {
+        rampParam(filter.frequency, targetFreq, time, 0.04);
+        lastFreq = targetFreq;
+      }
+      if (Math.abs(targetGain - lastGain) > 0.0005) {
+        rampParam(gain.gain, targetGain, time, active ? 0.025 : 0.04);
+        lastGain = targetGain;
+      }
+    },
+    stop(time = 0) {
+      try { source.stop(time); } catch (_) { /* already stopped */ }
+    },
+  };
+}
+
 export function createCrowdAmbient(audioCtx) {
   const source = audioCtx.createBufferSource();
   const filter = audioCtx.createBiquadFilter();
@@ -87,6 +183,7 @@ export function createCrowdAmbient(audioCtx) {
   source.connect(filter);
   filter.connect(gain);
   let started = false;
+  let lastTarget = 0.035;
   return {
     node: gain,
     start(time = 0) {
@@ -98,10 +195,12 @@ export function createCrowdAmbient(audioCtx) {
       try { source.stop(time); } catch (_) { /* already stopped */ }
     },
     setLevel(level, time = audioCtx.currentTime) {
-      const target = clamp(level, 0, 0.14);
+      const target = Math.max(0.0001, clamp(level, 0, 0.14));
+      if (Math.abs(target - lastTarget) <= 0.0004) return;
+      lastTarget = target;
       gain.gain.cancelScheduledValues?.(time);
       gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value || 0.0001), time);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, target), time + 0.18);
+      gain.gain.exponentialRampToValueAtTime(target, time + 0.18);
     },
   };
 }

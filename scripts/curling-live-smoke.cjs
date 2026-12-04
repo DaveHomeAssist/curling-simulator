@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
     const state=JSON.parse(await page.evaluate(()=>advanceTime(90000)));
     assert.equal(state.renderer,'3d');assert.equal(state.shotNumber,1);
     assert.equal(state.stones.length,1);
-    assert.ok(Math.hypot(state.stones[0].x,state.stones[0].y-23.47)<1.83);
+    assert.ok(Math.hypot(state.stones[0].x,state.stones[0].y-38.405)<1.83);
     await click('#orbit-toggle');
     for(let n=0;n<5;n++) await click('#zoom-in');
     await click('#theme-toggle');

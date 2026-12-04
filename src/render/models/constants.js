@@ -4,7 +4,7 @@ import { PHYSICS, SHEET as PLAYING_SHEET } from '../../physics/constants.js';
 // the rules use.
 export const SHEET = Object.freeze({
   length: PLAYING_SHEET.LENGTH,
-  width: 5.0,
+  width: PLAYING_SHEET.WIDTH,
   iceWidth: PLAYING_SHEET.WIDTH,
   hackToTee: PLAYING_SHEET.TEE_Y,
   houseRadii: [

@@ -128,7 +128,9 @@ function getChallengeOutcome(challenge, state) {
   const setupStones = setupIds
     .map((id) => state.stones.find((stone) => stone.id === id))
     .filter(Boolean);
-  const opponentTargetsRemoved = setupStones.filter((stone) => stone.team !== deliveredStone.team && !isStoneAlive(stone)).length;
+  const opponentSetupStones = setupStones.filter((stone) => stone.team !== deliveredStone.team);
+  const opponentTargetsRemoved = opponentSetupStones.filter((stone) => !isStoneAlive(stone)).length;
+  const requiredOpponentRemovals = Math.max(1, opponentSetupStones.length);
   const contactStone = setupStones[0] ?? null;
   const deliveredContact = contactStone
     ? Math.hypot(deliveredStone.x - contactStone.x, deliveredStone.y - contactStone.y) <= STONE_CONTACT_EPSILON
@@ -154,10 +156,14 @@ function getChallengeOutcome(challenge, state) {
       break;
     }
     case 'takeout': {
-      metric = (opponentTargetsRemoved > 0 ? 0 : 1.2) + (deliveredInPlay ? 0 : 0.45) + Math.min(finalDistance, 1.2) * 0.2;
-      summary = opponentTargetsRemoved > 0
+      const allCleared = opponentTargetsRemoved >= requiredOpponentRemovals;
+      const missingRatio = (requiredOpponentRemovals - opponentTargetsRemoved) / requiredOpponentRemovals;
+      metric = (allCleared ? 0 : 1.2 * missingRatio) + (deliveredInPlay ? 0 : 0.45) + Math.min(finalDistance, 1.2) * 0.2;
+      summary = allCleared
         ? `Removed ${opponentTargetsRemoved} target stone${opponentTargetsRemoved > 1 ? 's' : ''}`
-        : 'Target stone stayed in play';
+        : opponentTargetsRemoved > 0
+          ? `Removed ${opponentTargetsRemoved} of ${requiredOpponentRemovals} target stones`
+          : 'Target stone stayed in play';
       break;
     }
     case 'peel': {
@@ -215,12 +221,12 @@ export function createGameState() {
     stones: [],
     movingStoneId: null,
     selectedWeight: 'draw',
-    shotTypeCommitted: false,
+    shotTypeCommitted: true,
     weightPresets: structuredClone(SHOT_PRESETS),
     aimX: 0,
     aimY: SHEET.TEE_Y,
     spin: 1,
-    turnCommitted: false,
+    turnCommitted: true,
     powerCharge: 0.45,
     powerDirection: 1,
     chargeRate: 0.8,
@@ -558,15 +564,9 @@ export function finalizeTravel(state, settledAt = state.clock ?? performance.now
   }
 
   state.currentTeam = state.currentTeam === 'red' ? 'yel' : 'red';
+  state.powerCharge = 0.45;
   state.mode = 'aim';
   state.dirtyPreview = true;
-  if (state.shotNumber >= 15 && scoring.team === state.hammerTeam) {
-    state.resultChip = {
-      title: `${formatTeamName(scoring.team)} scores ${scoring.points}`,
-      detail: 'Hammer conversion',
-      until: settledAt + 2600,
-    };
-  }
 }
 
 function updateChallengeResult(state) {
@@ -659,8 +659,8 @@ function startTournamentMatch(state) {
   state.hammerTeam = 'yel';
   state.shotNumber = 0;
   state.stonesRemainingByTeam = { red: 8, yel: 8 };
-  state.shotTypeCommitted = false;
-  state.turnCommitted = false;
+  state.shotTypeCommitted = true;
+  state.turnCommitted = true;
   resetPlayingSurface(state);
 }
 
@@ -714,7 +714,11 @@ export function resetPlayingSurface(state) {
   state.powerArmed = false;
   state.chargeAnchor = null;
   state.charging = false;
+  state.powerCharge = 0.45;
   state.lastHapticMark = 0;
+  state.ai.thinking = false;
+  state.ai.thinkUntil = 0;
+  state.ai.plannedShot = null;
   state.dirtyPreview = true;
   state.challengeResult = null;
   state.challengeSummary = '';
@@ -739,8 +743,8 @@ export function startMode(state, mode) {
   state.ai.enabled = mode !== 'practice' && mode !== 'challenge' && mode !== 'multiplayer';
   state.multiplayer.enabled = mode === 'multiplayer';
   state.multiplayer.status = mode === 'multiplayer' ? 'hot-seat' : 'offline';
-  state.shotTypeCommitted = false;
-  state.turnCommitted = false;
+  state.shotTypeCommitted = true;
+  state.turnCommitted = true;
   state.tournament.enabled = mode === 'tournament';
   if (mode !== 'tournament') {
     state.teams = structuredClone(DEFAULT_TEAMS);
@@ -777,7 +781,7 @@ export function seedChallenge(state, challengeId = state.selectedChallengeId) {
   state.challengeMedal = null;
   state.selectedWeight = getWeightFromShotType(challenge.shotType);
   state.shotTypeCommitted = true;
-  state.turnCommitted = false;
+  state.turnCommitted = true;
   addMessage(state, `${challenge.name}: ${challenge.description}`);
 }
 

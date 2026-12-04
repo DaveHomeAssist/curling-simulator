@@ -1,4 +1,10 @@
-import { createCrowdAmbient, createCrowdReaction, createImpact, createRumble, createScrape } from './generators.js';
+import {
+  createContinuousRumble,
+  createContinuousScrape,
+  createCrowdAmbient,
+  createCrowdReaction,
+  createImpact,
+} from './generators.js';
 
 function safeConnect(playable, destination) {
   if (playable?.node && typeof playable.node.connect === 'function' && destination) {
@@ -10,7 +16,17 @@ export function createAudioManager(state) {
   let audioCtx = null;
   let masterGain = null;
   let crowdAmbient = null;
+  let rumbleLoop = null;
+  let scrapeLoop = null;
   let initialized = false;
+
+  function syncMasterGain() {
+    if (!masterGain) return;
+    const target = state.audio.enabled ? state.audio.masterVolume : 0;
+    if (masterGain.gain.value !== target) {
+      masterGain.gain.value = target;
+    }
+  }
 
   function setCrowdMood(level, label = 'idle') {
     crowdAmbient?.setLevel?.(state.audio.enabled ? level * state.audio.masterVolume : 0.0001);
@@ -23,11 +39,17 @@ export function createAudioManager(state) {
     if (!AudioContextRef) return null;
     audioCtx = new AudioContextRef();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = state.audio.masterVolume;
+    masterGain.gain.value = state.audio.enabled ? state.audio.masterVolume : 0;
     masterGain.connect(audioCtx.destination);
     crowdAmbient = createCrowdAmbient(audioCtx);
     safeConnect(crowdAmbient, masterGain);
     crowdAmbient.start(audioCtx.currentTime);
+    rumbleLoop = createContinuousRumble(audioCtx);
+    safeConnect(rumbleLoop, masterGain);
+    rumbleLoop.start(audioCtx.currentTime);
+    scrapeLoop = createContinuousScrape(audioCtx);
+    safeConnect(scrapeLoop, masterGain);
+    scrapeLoop.start(audioCtx.currentTime);
     setCrowdMood(0.035, 'idle');
     initialized = true;
     return audioCtx;
@@ -48,6 +70,7 @@ export function createAudioManager(state) {
       if (!state.audio.enabled) return;
       await prime();
       if (!audioCtx || !masterGain || events.length === 0) return;
+      syncMasterGain();
       const strongest = events.reduce((max, event) => Math.max(max, Math.abs(event.impulse ?? 0)), 0);
       const playable = createImpact(audioCtx, strongest);
       safeConnect(playable, masterGain);
@@ -59,6 +82,7 @@ export function createAudioManager(state) {
       if (!state.audio.enabled) return;
       await prime();
       if (!audioCtx || !masterGain) return;
+      syncMasterGain();
       // Procedural blip: short sine tone — higher for 'whoa', lower for 'hard'.
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
@@ -75,21 +99,26 @@ export function createAudioManager(state) {
       if (!state.audio.enabled) return;
       await prime();
       if (!audioCtx || !masterGain) return;
+      syncMasterGain();
       const title = gameState.resultChip?.title ?? '';
       const positive = gameState.challengeMedal === 'gold'
         || gameState.challengeMedal === 'silver'
-        || /SCORES/.test(title);
-      const groan = gameState.challengeMedal === 'miss'
         || gameState.challengeMedal === 'bronze'
+        || /SCORES/.test(title);
+      const groan = gameState.challengeMedal === 'none'
+        || gameState.challengeMedal === 'miss'
         || title === 'Removed';
       if (!positive && !groan) return;
       const reaction = createCrowdReaction(audioCtx, positive);
       safeConnect(reaction, masterGain);
       reaction.start();
     },
-    async updateMotion(gameState, movingStone, sweeping) {
+    updateMotion(gameState, movingStone, sweeping) {
+      syncMasterGain();
       if (!state.audio.enabled) {
         setCrowdMood(0, 'muted');
+        rumbleLoop?.update(0, false, audioCtx?.currentTime ?? 0);
+        scrapeLoop?.update(0, false, audioCtx?.currentTime ?? 0);
         return;
       }
       // Only the explicit gesture handler may unlock audio. Avoid queuing a
@@ -103,26 +132,18 @@ export function createAudioManager(state) {
       } else {
         setCrowdMood(gameState.gameMode === 'tournament' ? 0.05 : 0.035, gameState.gameMode === 'tournament' ? 'tournament' : 'idle');
       }
-      if (!movingStone) return;
-      const velocity = Math.hypot(movingStone.vx ?? 0, movingStone.vy ?? 0);
-      if (velocity < 0.3) return;
-
-      const rumble = createRumble(audioCtx, velocity);
-      safeConnect(rumble, masterGain);
-      rumble.start();
-      rumble.stop(audioCtx.currentTime + 0.08);
-
-      if (sweeping) {
-        const scrape = createScrape(audioCtx, velocity);
-        safeConnect(scrape, masterGain);
-        scrape.start();
-        scrape.stop(audioCtx.currentTime + 0.08);
-      }
+      const velocity = movingStone ? Math.hypot(movingStone.vx ?? 0, movingStone.vy ?? 0) : 0;
+      const sliding = Boolean(movingStone && gameState.mode === 'travel' && velocity >= 0.3);
+      const now = audioCtx.currentTime ?? 0;
+      rumbleLoop?.update(velocity, sliding, now);
+      scrapeLoop?.update(velocity, sliding && Boolean(sweeping), now);
     },
     setEnabled(enabled) {
       state.audio.enabled = enabled;
-      if (masterGain) {
-        masterGain.gain.value = enabled ? state.audio.masterVolume : 0;
+      syncMasterGain();
+      if (!enabled) {
+        rumbleLoop?.update(0, false, audioCtx?.currentTime ?? 0);
+        scrapeLoop?.update(0, false, audioCtx?.currentTime ?? 0);
       }
       setCrowdMood(enabled ? 0.035 : 0, enabled ? 'idle' : 'muted');
     },

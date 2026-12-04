@@ -86,37 +86,44 @@ export function createRenderer3D(container) {
   let sheetGroup;
   try { sheetGroup = buildSheet(THREE); root.add(sheetGroup); } catch (e) { throw new Error('buildSheet failed: ' + e.message); }
   const iceMat = sheetGroup?.children?.find(c => c.userData?.iceMaterial)?.userData.iceMaterial ?? null;
+  let scratchMeshRef = null;
+  sheetGroup?.traverse((child) => {
+    if (child.userData?.scratchMesh) scratchMeshRef = child;
+  });
   const startTime = performance.now();
+  let lastSyncTime = startTime;
 
   const iceGlow = new THREE.Mesh(
-    new THREE.CircleGeometry(7.5, 64),
+    new THREE.CircleGeometry(SHEET.WIDTH / 2 - 0.15, 64),
     new THREE.MeshBasicMaterial({
       color: 0x00ffff,
       transparent: true,
-      opacity: 0.11,
+      opacity: 0.08,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
   );
   iceGlow.rotation.x = -Math.PI / 2;
-  iceGlow.position.set(0, 0.015, SHEET.TEE_Y);
+  iceGlow.position.set(0, 0.004, SHEET.TEE_Y);
   root.add(iceGlow);
 
   const hemi = new THREE.HemisphereLight(0xf8fdff, 0x526d78, 1.8);
   scene.add(hemi);
 
   const keyLight = new THREE.DirectionalLight(0xf4fcff, 2.5);
-  keyLight.position.set(0, 12, 10);
+  keyLight.position.set(0, 14, SHEET.TEE_Y - 8);
+  keyLight.target.position.set(0, 0, SHEET.TEE_Y);
   keyLight.castShadow = true;
   scene.add(keyLight);
+  scene.add(keyLight.target);
 
   const fillLight = new THREE.DirectionalLight(0xa3d9ec, 1.2);
-  fillLight.position.set(-8, 8, -6);
+  fillLight.position.set(-8, 8, SHEET.TEE_Y - 18);
   scene.add(fillLight);
 
   const spot = new THREE.SpotLight(0xf7fbff, 2.5, 120, 0.42, 0.3, 1.4);
-  spot.position.set(0, 16, 14);
-  spot.target.position.set(0, 0.2, 21);
+  spot.position.set(0, 16, SHEET.TEE_Y - 6);
+  spot.target.position.set(0, 0.2, SHEET.TEE_Y);
   spot.castShadow = true;
   scene.add(spot);
   scene.add(spot.target);
@@ -207,17 +214,17 @@ export function createRenderer3D(container) {
   coneMesh.rotation.x = Math.PI;
   scene.add(coneMesh);
 
-  // Item 15: Ice gloss reflection plane
+  // Item 15: Ice gloss reflection plane (kept strictly inside sheet bounds)
   const glossMat = new THREE.MeshBasicMaterial({
     color: 0xffffff, transparent: true, opacity: 0.02, depthWrite: false,
   });
-  const glossPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 30), glossMat);
+  const glossPlane = new THREE.Mesh(new THREE.PlaneGeometry(SHEET.WIDTH * 0.52, SHEET.LENGTH * 0.65), glossMat);
   glossPlane.rotation.x = -Math.PI / 2;
-  glossPlane.rotation.z = 0.15;
-  glossPlane.position.set(0.8, 0.006, SHEET.TEE_Y);
+  glossPlane.rotation.z = 0.04;
+  glossPlane.position.set(0.4, 0.0035, SHEET.LENGTH * 0.55);
   root.add(glossPlane);
 
-  // Item 21: 3D Scoreboard emissive display
+  // Item 21: 3D Scoreboard emissive display (far end wall facing delivery view)
   const sbCanvas = document.createElement('canvas');
   sbCanvas.width = 512; sbCanvas.height = 256;
   const sbTex = new THREE.CanvasTexture(sbCanvas);
@@ -226,7 +233,8 @@ export function createRenderer3D(container) {
     new THREE.PlaneGeometry(4.4, 2.1),
     new THREE.MeshBasicMaterial({ map: sbTex, transparent: true }),
   );
-  sbMesh.position.set(0, 8.25, 2.5);
+  sbMesh.position.set(0, 7.8, SHEET.LENGTH + 1.18);
+  sbMesh.rotation.y = Math.PI;
   scene.add(sbMesh);
 
   let scoreboardKey = '';
@@ -347,25 +355,38 @@ export function createRenderer3D(container) {
     camera.updateProjectionMatrix();
   }
 
+  const broomWorldVec = new THREE.Vector3();
   let lastPreview = null;
   function sync(state, movingStone) {
     snapshot = state;
+    const wallNow = performance.now();
+    const frameDt = Math.min(0.05, Math.max(0, (wallNow - lastSyncTime) / 1000));
+    lastSyncTime = wallNow;
     const dark = document.documentElement.dataset.theme === 'dark';
     scene.background.setHex(dark ? 0x101f2c : 0xc5d9df);
     scene.fog.color.copy(scene.background);
     setCamera(state, movingStone);
 
+    // Project the 3D skip broom position at the far tee into surface screen coordinates.
+    if (lastSize && lastSize.width > 0 && lastSize.height > 0) {
+      camera.updateMatrixWorld();
+      broomWorldVec.set(state.aimX, 0.05, SHEET.TEE_Y).project(camera);
+      const visible = broomWorldVec.z >= -1 && broomWorldVec.z <= 1;
+      state.broomScreen = {
+        x: (broomWorldVec.x * 0.5 + 0.5) * lastSize.width,
+        y: (-broomWorldVec.y * 0.5 + 0.5) * lastSize.height,
+        visible,
+      };
+    }
+
     // Update ice shader with pebble wear and elapsed time
     if (iceMat) {
-      updateIceMaterial(iceMat, state.pebbleWear ?? 0, (performance.now() - startTime) * 0.001);
+      updateIceMaterial(iceMat, state.pebbleWear ?? 0, (wallNow - startTime) * 0.001);
     }
 
     // Item 4: Scratch marks intensify with wear
-    const scratchMesh = sheetGroup?.getObjectByProperty?.('userData', { scratchMesh: true });
-    if (!scratchMesh) {
-      sheetGroup?.traverse(child => {
-        if (child.userData?.scratchMesh) child.material.opacity = Math.min(0.3, (state.pebbleWear ?? 0) * 0.4);
-      });
+    if (scratchMeshRef) {
+      scratchMeshRef.material.opacity = Math.min(0.3, (state.pebbleWear ?? 0) * 0.4);
     }
 
     // Item 21: Update scoreboard display
@@ -378,7 +399,9 @@ export function createRenderer3D(container) {
       const removed = stone.removed || stone.inPlay === false;
       const pos = removed ? getDeadStoneSlot(state.stones, stone) : worldToScene(stone);
       mesh.position.set(pos.x, pos.y, pos.z);
-      mesh.rotation.y = (mesh.rotation.y + (stone.omega ?? 0) * 0.04) % (Math.PI * 2);
+      if (!removed && stone.moving) {
+        mesh.rotation.y = (mesh.rotation.y + (stone.omega ?? 0) * frameDt * 2.4) % (Math.PI * 2);
+      }
       mesh.visible = true;
       mesh.scale.setScalar(removed ? 0.9 : 1);
     }
@@ -410,12 +433,11 @@ export function createRenderer3D(container) {
 
     const now = state.clock ?? performance.now();
 
-    // --- Sweep particles ---
+    // --- Sweep particles (spawn ahead of the moving stone) ---
     if (state.sweeping && state.mode === 'travel') {
-      const cx = state.aimX;
-      const cz = state.effects.sweepTrail.length > 0
-        ? state.effects.sweepTrail[state.effects.sweepTrail.length - 1].y
-        : SHEET.TEE_Y - 1.5;
+      const lastSweep = state.effects.sweepTrail.at(-1);
+      const cx = lastSweep?.x ?? movingStone?.x ?? state.aimX;
+      const cz = lastSweep?.y ?? (movingStone ? movingStone.y + 0.35 : SHEET.TEE_Y - 1.5);
       const pos = sweepGeometry.attributes.position;
       for (let i = 0; i < SWEEP_COUNT; i += 1) {
         const angle = Math.random() * Math.PI * 2;
@@ -428,8 +450,10 @@ export function createRenderer3D(container) {
       sweepPoints.visible = false;
     }
 
-    // --- Wake trail ---
-    const trail = state.effects.wakeTrail;
+    // --- Wake trail (single active stone to avoid cross-sheet zig-zags) ---
+    const rawTrail = state.effects.wakeTrail;
+    const focusStoneId = state.movingStoneId ?? state.lastReleased ?? rawTrail.at(-1)?.id;
+    const trail = focusStoneId ? rawTrail.filter((pt) => !pt.id || pt.id === focusStoneId) : rawTrail;
     if (trail.length >= 2) {
       const count = Math.min(trail.length, WAKE_MAX);
       const wakePos = wakeGeometry.attributes.position;

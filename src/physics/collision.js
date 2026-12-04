@@ -39,6 +39,8 @@ function resolvePair(a, b) {
   if (relVel >= 0) {
     return {
       pair: [a.id, b.id],
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
       overlap,
       impulse: 0,
       restitution: PHYSICS.RESTITUTION,
@@ -56,6 +58,8 @@ function resolvePair(a, b) {
 
   return {
     pair: [a.id, b.id],
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
     overlap,
     impulse,
     restitution: PHYSICS.RESTITUTION,

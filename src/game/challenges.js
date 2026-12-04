@@ -1,4 +1,7 @@
-import { SHEET } from '../physics/constants.js';
+import { PHYSICS, SHEET } from '../physics/constants.js';
+
+const FREEZE_OFFSET = Math.round(PHYSICS.STONE_RADIUS * 2 * 1000) / 1000;
+const round3 = (v) => Math.round(v * 1000) / 1000;
 
 function thresholds(gold, silver, bronze) {
   return { gold, silver, bronze };
@@ -41,9 +44,9 @@ export const CHALLENGES = [
   challenge('guard-02', 'Corner Guard Left', 'Protect the forefoot from the left lane.', [], { x: -1.55, y: atTee(18.0), radius: 0.2 }, 'guard', 1, thresholds(0.16, 0.3, 0.52)),
   challenge('guard-03', 'Corner Guard Right', 'Protect the forefoot from the right lane.', [], { x: 1.55, y: atTee(18.0), radius: 0.2 }, 'guard', 1, thresholds(0.16, 0.3, 0.52)),
 
-  challenge('freeze-01', 'Front Freeze', 'Freeze on top of the opponent stone.', [{ x: 0.08, y: atTee(23.02), team: 'yel' }], { x: 0.08, y: atTee(23.02), radius: 0.18 }, 'freeze', 2, thresholds(0.12, 0.24, 0.42)),
-  challenge('freeze-02', 'Side Freeze', 'Freeze on the side of shot rock.', [{ x: -0.35, y: atTee(22.98), team: 'red' }], { x: -0.35, y: atTee(22.98), radius: 0.18 }, 'freeze', 2, thresholds(0.12, 0.24, 0.42)),
-  challenge('freeze-03', 'Deep Freeze', 'Stick the nose and leave buried contact.', [{ x: 0.2, y: atTee(22.6), team: 'yel' }, { x: -0.2, y: atTee(22.5), team: 'red' }], { x: 0.2, y: atTee(22.6), radius: 0.18 }, 'freeze', 3, thresholds(0.16, 0.28, 0.48)),
+  challenge('freeze-01', 'Front Freeze', 'Freeze on top of the opponent stone.', [{ x: 0.08, y: atTee(23.02), team: 'yel' }], { x: 0.08, y: round3(atTee(23.02) - FREEZE_OFFSET), radius: 0.18 }, 'freeze', 2, thresholds(0.12, 0.24, 0.42)),
+  challenge('freeze-02', 'Side Freeze', 'Freeze on the side of shot rock.', [{ x: -0.35, y: atTee(22.98), team: 'red' }], { x: round3(-0.35 + FREEZE_OFFSET), y: atTee(22.98), radius: 0.18 }, 'freeze', 2, thresholds(0.12, 0.24, 0.42)),
+  challenge('freeze-03', 'Deep Freeze', 'Stick the nose and leave buried contact.', [{ x: 0.2, y: atTee(22.6), team: 'yel' }, { x: -0.2, y: atTee(22.5), team: 'red' }], { x: 0.2, y: round3(atTee(22.6) - FREEZE_OFFSET), radius: 0.18 }, 'freeze', 3, thresholds(0.16, 0.28, 0.48)),
 
   challenge('hit-roll-01', 'Hit and Roll In', 'Hit the stone and roll behind cover.', [{ x: 0.2, y: atTee(21.7), team: 'yel' }], { x: 0.35, y: atTee(22.1), radius: 0.22 }, 'hit-and-roll', 3, thresholds(0.18, 0.32, 0.56)),
   challenge('hit-roll-02', 'Wick Roll', 'Wick off the outside and roll to the center line.', [{ x: 1.0, y: atTee(21.9), team: 'yel' }], { x: 0.45, y: atTee(22.0), radius: 0.22 }, 'hit-and-roll', 3, thresholds(0.18, 0.34, 0.58)),

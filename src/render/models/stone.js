@@ -29,11 +29,14 @@ function makeNumberLabel(THREERef, number) {
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size * 0.42, 0, Math.PI * 2);
   ctx.fill();
+  const displayLabel = typeof number === 'number'
+    ? String(number + 1)
+    : (String(number ?? '').replace(/[^\d]/g, '') || '•');
   ctx.fillStyle = '#050507';
-  ctx.font = 'bold 64px system-ui, sans-serif';
+  ctx.font = 'bold 60px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(number), size / 2, size / 2 + 2);
+  ctx.fillText(displayLabel, size / 2, size / 2 + 2);
 
   const texture = new THREERef.CanvasTexture(canvas);
   texture.colorSpace = THREERef.SRGBColorSpace;

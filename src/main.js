@@ -22,11 +22,17 @@ function createEffectsService() {
     updateWake(state, dt, now) {
       const moving = state.stones.filter((stone) => stone.moving && !stone.removed);
       for (const stone of moving) {
-        state.effects.wakeTrail.push({ x: stone.x, y: stone.y, createdAt: now });
+        state.effects.wakeTrail.push({ id: stone.id, x: stone.x, y: stone.y, createdAt: now });
       }
       state.effects.wakeTrail = state.effects.wakeTrail.slice(-120);
       if (state.sweeping) {
-        state.effects.sweepTrail.push({ x: state.aimX, y: SHEET.TEE_Y - 1.5, createdAt: now });
+        const lead = moving.find((stone) => stone.id === state.movingStoneId) ?? moving[0];
+        if (lead) {
+          const speed = Math.hypot(lead.vx ?? 0, lead.vy ?? 0);
+          const dx = speed > 0.05 ? (lead.vx / speed) * 0.35 : 0;
+          const dy = speed > 0.05 ? (lead.vy / speed) * 0.35 : 0.35;
+          state.effects.sweepTrail.push({ x: lead.x + dx, y: lead.y + dy, createdAt: now });
+        }
       }
       state.effects.sweepTrail = state.effects.sweepTrail.slice(-80);
     },
@@ -178,6 +184,9 @@ function mount() {
     sweepButton: ui.elements.sweepButton,
     audioToggle: ui.elements.audioToggle,
     rendererToggle: ui.elements.rendererToggle,
+    difficultySelect: ui.elements.difficultySelect,
+    resultChip: ui.elements.resultChip,
+    playAgainButton: ui.elements.playAgainButton,
     historyModal: ui.elements.historyModal,
     settingsModal: ui.elements.settingsModal,
     challengeSelect: ui.elements.challengeSelect,
@@ -185,6 +194,7 @@ function mount() {
     challengeMeta: ui.elements.challengeMeta,
   }, {
     actions,
+    audio,
   });
 
   ui.elements.orbitToggle.addEventListener('click', () => setCameraMode(state, state.preferredCameraMode === 'free' ? 'delivery' : 'free'));

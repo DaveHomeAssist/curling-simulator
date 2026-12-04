@@ -32,10 +32,10 @@ function addSeatingRows(THREERef, group) {
 
 function addLights(THREERef, group) {
   const lightPositions = [
-    [-8, 8.5, -12],
-    [8, 8.5, -12],
-    [-8, 8.5, 8],
-    [8, 8.5, 8],
+    [-8, 8.5, 10],
+    [8, 8.5, 10],
+    [-8, 8.5, SHEET.hackToTee],
+    [8, 8.5, SHEET.hackToTee],
   ];
 
   lightPositions.forEach(([x, y, z], index) => {
@@ -89,14 +89,14 @@ export function buildArena(THREERef = globalThis.THREE) {
       side: THREE.BackSide,
     }),
   );
-  shell.position.y = 6.5;
+  shell.position.set(0, 6.5, SHEET.length / 2);
   group.add(shell);
 
   addSeatingRows(THREE, group);
   // Repeated light portals frame the playing surface without hiding the ice.
   const portalMaterial = new THREE.MeshStandardMaterial({color:0x9bb9c6, metalness:0.65, roughness:0.3});
   const lightMaterial = new THREE.MeshBasicMaterial({color:0x83e1ed});
-  for (const z of [4, 14, 24, 34]) {
+  for (const z of [6, 16, 26, 36, 42]) {
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3, 0.18), portalMaterial);
       post.position.set(side*5.5, 1.5, z); group.add(post);
@@ -122,7 +122,8 @@ export function buildArena(THREERef = globalThis.THREE) {
       metalness: 0.1,
     }),
   );
-  scoreboard.position.set(0, 8.2, 2.5);
+  scoreboard.position.set(0, 7.8, SHEET.length + 1.25);
+  scoreboard.rotation.y = Math.PI;
   group.add(scoreboard);
 
   addLights(THREE, group);

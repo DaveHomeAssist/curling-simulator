@@ -121,8 +121,8 @@ export function applySnapshot(state, snapshot) {
   state.canThrow = !finished && !challengeThrown;
   state.movingStoneId = null;
   state.lastReleased = null;
-  state.shotTypeCommitted = false;
-  state.turnCommitted = false;
+  state.shotTypeCommitted = true;
+  state.turnCommitted = true;
   state.preview = [];
   state.dirtyPreview = true;
   state.needsRenderSync = true;

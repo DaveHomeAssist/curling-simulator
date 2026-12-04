@@ -25,7 +25,7 @@ function addHouseRings(THREERef, group, teeZ) {
   const fillOpacities = [1, 1, 1, 1];
   const ringRadii = SHEET.houseRadii;
 
-  // Item 6: Filled house ring discs (from largest to smallest)
+  // Item 6: Filled house ring discs (from largest to smallest, layered beneath lines & button)
   for (let i = ringRadii.length - 1; i >= 0; i--) {
     const disc = new THREERef.Mesh(
       new THREERef.CircleGeometry(ringRadii[i], 64),
@@ -38,11 +38,11 @@ function addHouseRings(THREERef, group, teeZ) {
       }),
     );
     disc.rotation.x = -Math.PI / 2;
-    disc.position.set(0, 0.016 + (ringRadii.length - i) * 0.002, teeZ);
+    disc.position.set(0, 0.005 + (ringRadii.length - i) * 0.0012, teeZ);
     group.add(disc);
   }
 
-  // Ring outlines
+  // Ring outlines (above filled discs)
   ringRadii.forEach((radius, index) => {
     const ring = new THREERef.Mesh(
       new THREERef.RingGeometry(radius - 0.03, radius, 64),
@@ -56,29 +56,29 @@ function addHouseRings(THREERef, group, teeZ) {
       }),
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(0, 0.008, teeZ);
+    ring.position.set(0, 0.011, teeZ);
     group.add(ring);
   });
 
   // Button
   const button = new THREERef.Mesh(
-    new THREERef.CylinderGeometry(0.11, 0.11, 0.01, 32),
+    new THREERef.CylinderGeometry(0.11, 0.11, 0.004, 32),
     new THREERef.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.45,
       metalness: 0.02,
     }),
   );
-  button.position.set(0, 0.011, teeZ);
+  button.position.set(0, 0.012, teeZ);
   group.add(button);
 
-  // Item 8: Tee crosshair
+  // Item 8: Tee crosshair (above lines & button)
   const crossMat = new THREERef.MeshStandardMaterial({ color: COLORS.sheetBlue, roughness: 0.5, metalness: 0.04 });
   const crossH = new THREERef.Mesh(new THREERef.BoxGeometry(0.06, 0.002, 0.005), crossMat);
-  crossH.position.set(0, 0.013, teeZ);
+  crossH.position.set(0, 0.0155, teeZ);
   group.add(crossH);
   const crossV = new THREERef.Mesh(new THREERef.BoxGeometry(0.005, 0.002, 0.06), crossMat);
-  crossV.position.set(0, 0.013, teeZ);
+  crossV.position.set(0, 0.0155, teeZ);
   group.add(crossV);
 }
 
@@ -91,7 +91,7 @@ function addLine(THREERef, group, width, z, color) {
       metalness: 0.05,
     }),
   );
-  line.position.set(0, 0.012, z);
+  line.position.set(0, 0.013, z);
   group.add(line);
 }
 
@@ -111,7 +111,7 @@ function addDashedCenterLine(THREERef, group, length) {
         metalness: 0.04,
       }),
     );
-    dash.position.set(0, 0.011, z);
+    dash.position.set(0, 0.012, z);
     group.add(dash);
   }
 }

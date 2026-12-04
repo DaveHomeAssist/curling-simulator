@@ -15,5 +15,5 @@ export function buildAiTrajectoryRunner(getPebbleWear = () => 0) {
 export function planAiShot({ stones, team, difficulty, pebbleWear = 0 }) {
   const runner = buildAiTrajectoryRunner(() => pebbleWear);
   const evaluate = (list, aimX, velocity, spin, side) => evaluateShot(list, aimX, velocity, spin, side, runner);
-  return findBestShot(stones, team, difficulty, evaluate);
+  return findBestShot(stones, team, difficulty, evaluate, pebbleWear);
 }

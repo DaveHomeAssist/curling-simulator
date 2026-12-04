@@ -66,49 +66,71 @@ function broomPercent(aimX) {
   return Math.max(10, Math.min(90, percent));
 }
 
+function formatStoneCounter(state) {
+  if (state.mode === 'game-over') return 'MATCH COMPLETE';
+  if (state.gameMode === 'practice') return `SHOT ${state.shotNumber + 1} · PRACTICE`;
+  if (state.gameMode === 'challenge') return state.canThrow ? 'SHOT 1 / 1' : 'DRILL COMPLETE';
+  const current = Math.min(16, state.shotNumber + 1);
+  return `STONE ${current} / 16`;
+}
+
 export function createUI(root) {
   root.innerHTML = `
     <div class="mobile-shell" data-phase="setup">
-      <header class="score-strip" id="score-strip" role="button" tabindex="0" aria-label="Open end-by-end scoring">
-        <div class="score-team score-team-red" id="team-red"><span class="team-dot"></span><span>RED</span></div>
-        <div class="score-core">
-          <div class="score-values"><span id="score-red">0</span><span class="score-sep">·</span><span id="score-yel">0</span></div>
-          <div class="score-meta"><span id="score-end">END 1 / 10</span><span id="score-hammer">🔨 YELLOW</span></div>
-        </div>
-        <div class="score-team score-team-yel" id="team-yel"><span>YELLOW</span><span class="team-dot"></span></div>
+      <header class="score-strip">
+        <button class="score-strip-trigger" id="score-strip" type="button" aria-label="Open end-by-end scoring">
+          <div class="score-team score-team-red" id="team-red"><span class="team-dot"></span><span>RED</span></div>
+          <div class="score-core">
+            <div class="score-values"><span id="score-red">0</span><span class="score-sep">·</span><span id="score-yel">0</span></div>
+            <div class="score-meta"><span id="score-end">END 1 / 10</span><span id="score-hammer">🔨 YELLOW</span></div>
+          </div>
+          <div class="score-team score-team-yel" id="team-yel"><span>YELLOW</span><span class="team-dot"></span></div>
+        </button>
         ${button('☰', 'icon-button score-settings', { id: 'settings-toggle', type: 'button', 'aria-label': 'Open settings' })}
       </header>
 
       <main class="viewport-shell">
         <div class="arena-toolbar"><div class="arena-brand">CURLING <span>2038 / ICE LAB</span></div><div class="arena-tools"><button id="orbit-toggle" type="button" aria-pressed="false">Orbit</button><button id="theme-toggle" type="button">Dark mode</button></div></div>
-        <div class="surface-stack">
-          <canvas id="surface-2d" class="render-surface"></canvas>
-          <div id="surface-3d" class="render-surface"></div>
-          <div id="input-overlay" class="input-overlay">
-            <div class="broom-marker" id="broom-marker" aria-label="Aim marker">⌖</div>
-            <div class="power-arc" id="power-arc" hidden>
-              <div class="power-arc-ring" id="power-ring"></div>
-              <div class="power-arc-content">
-                <div class="power-value" id="power-value">45%</div>
-                <div class="power-label" id="power-label">DRAW</div>
+        <div class="arena-workspace">
+          <div class="surface-stack">
+            <canvas id="surface-2d" class="render-surface"></canvas>
+            <div id="surface-3d" class="render-surface"></div>
+            <div id="input-overlay" class="input-overlay">
+              <div class="broom-marker" id="broom-marker" aria-label="Aim marker">⌖</div>
+              <div class="power-arc" id="power-arc" hidden>
+                <div class="power-arc-ring" id="power-ring"></div>
+                <div class="power-arc-content">
+                  <div class="power-value" id="power-value">45%</div>
+                  <div class="power-label" id="power-label">DRAW</div>
+                </div>
               </div>
             </div>
+            <div id="challenge-meta"></div>
+            <div class="orbit-controls" id="orbit-controls" hidden><span>Drag to orbit · scroll to zoom</span><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button></div>
+            <div class="surface-summary-chip" id="shot-summary">DRAW · IN-TURN · 45% · STONE 1/16</div>
+            <div class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+            <div class="sr-only" id="score-live-region" role="status" aria-live="polite" aria-atomic="true"></div>
+            <button class="result-chip" id="result-chip" type="button" hidden>
+              <div class="result-chip-title" id="result-title"></div>
+              <div class="result-chip-detail" id="result-detail"></div>
+            </button>
+            <div class="tutorial-card" id="tutorial-panel" hidden>
+              <div class="tutorial-step"><span>1</span><strong>Drag to place the broom.</strong></div>
+              <div class="tutorial-step"><span>2</span><strong>Pick shot and turn, then tap CHARGE.</strong></div>
+              <div class="tutorial-step"><span>3</span><strong>Hold and release to throw. Sweep while the stone runs.</strong></div>
+              ${button('Got it', 'drawer-button drawer-button-primary', { id: 'tutorial-dismiss', type: 'button' })}
+            </div>
           </div>
-          <div id="challenge-meta"></div>
-          <div class="orbit-controls" id="orbit-controls" hidden><span>Drag to orbit · scroll to zoom</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button></div>
-          <div class="surface-summary-chip" id="shot-summary">DRAW · IN-TURN · 45% · STONE 1/16</div>
-          <div class="sr-only" id="live-region" role="status" aria-live="polite" aria-atomic="true"></div>
-          <div class="sr-only" id="score-live-region" role="status" aria-live="polite" aria-atomic="true"></div>
-          <div class="result-chip" id="result-chip" hidden>
-            <div class="result-chip-title" id="result-title"></div>
-            <div class="result-chip-detail" id="result-detail"></div>
-          </div>
-          <div class="tutorial-card" id="tutorial-panel" hidden>
-            <div class="tutorial-step"><span>1</span><strong>Drag to place the broom.</strong></div>
-            <div class="tutorial-step"><span>2</span><strong>Pick shot and turn, then tap CHARGE.</strong></div>
-            <div class="tutorial-step"><span>3</span><strong>Hold and release to throw. Sweep while the stone runs.</strong></div>
-            ${button('Got it', 'drawer-button drawer-button-primary', { id: 'tutorial-dismiss', type: 'button' })}
-          </div>
+          <aside class="ultrawide-rail" aria-label="Live match telemetry">
+            <div class="ultrawide-card">
+              <div class="drawer-kicker">END-BY-END</div>
+              <table class="scoreboard-table" id="rail-scoreboard-table"></table>
+            </div>
+            <div class="ultrawide-card ultrawide-log-card">
+              <div class="drawer-kicker">PLAY-BY-PLAY</div>
+              <div class="play-list" id="rail-message-list"></div>
+            </div>
+          </aside>
         </div>
       </main>
 
@@ -119,17 +141,20 @@ export function createUI(root) {
               <div class="drawer-kicker" id="drawer-stone">STONE 1 / 16</div>
               <div class="drawer-caption" id="drawer-caption">Select the shot call, then charge.</div>
             </div>
-            ${button('Reset', 'drawer-chip-button', { id: 'reset-button', type: 'button' })}
+            <div class="drawer-header-actions">
+              ${button('Play Again', 'drawer-chip-button drawer-chip-primary', { id: 'play-again-button', type: 'button', hidden: '' })}
+              ${button('Reset', 'drawer-chip-button', { id: 'reset-button', type: 'button' })}
+            </div>
           </div>
 
           <div class="drawer-steps">
             <section class="step-card">
               <div class="step-label">STEP 1 · SHOT TYPE</div>
               <div class="shot-grid">
-                ${button('Draw', 'step-pill shot-button', { type: 'button', 'data-preset': 'draw' })}
                 ${button('Guard', 'step-pill shot-button', { type: 'button', 'data-preset': 'guard' })}
-                ${button('Hit', 'step-pill shot-button', { type: 'button', 'data-preset': 'takeout' })}
+                ${button('Draw', 'step-pill shot-button', { type: 'button', 'data-preset': 'draw' })}
                 ${button('Freeze', 'step-pill shot-button', { type: 'button', 'data-preset': 'freeze' })}
+                ${button('Hit', 'step-pill shot-button', { type: 'button', 'data-preset': 'takeout' })}
                 ${button('Peel', 'step-pill shot-button', { type: 'button', 'data-preset': 'peel' })}
               </div>
             </section>
@@ -208,6 +233,16 @@ export function createUI(root) {
               <span>Challenge Sheet</span>
               <select id="challenge-select">
                 ${CHALLENGES.map((challenge) => option(challenge.id, challenge.name)).join('')}
+              </select>
+            </label>
+
+            <label class="settings-field" id="difficulty-group">
+              <span>AI Difficulty</span>
+              <select id="difficulty-select">
+                ${option('club', 'Club')}
+                ${option('regional', 'Regional')}
+                ${option('national', 'National')}
+                ${option('olympic', 'Olympic')}
               </select>
             </label>
 
@@ -333,7 +368,10 @@ export function createUI(root) {
     scoreEnd: root.querySelector('#score-end'),
     scoreHammer: root.querySelector('#score-hammer'),
     resetButton: root.querySelector('#reset-button'),
+    playAgainButton: root.querySelector('#play-again-button'),
     modeSelect: root.querySelector('#mode-select'),
+    difficultyGroup: root.querySelector('#difficulty-group'),
+    difficultySelect: root.querySelector('#difficulty-select'),
     challengeGroup: root.querySelector('#challenge-group'),
     challengeSelect: root.querySelector('#challenge-select'),
     cameraGroup: root.querySelector('#camera-group'),
@@ -366,6 +404,8 @@ export function createUI(root) {
     settingsModal: root.querySelector('#settings-modal'),
     scoreboardTable: root.querySelector('#scoreboard-table'),
     messageList: root.querySelector('#message-list'),
+    railScoreboardTable: root.querySelector('#rail-scoreboard-table'),
+    railMessageList: root.querySelector('#rail-message-list'),
     liveRegion: root.querySelector('#live-region'),
     scoreLiveRegion: root.querySelector('#score-live-region'),
     settingsDetail: root.querySelector('#settings-detail'),
@@ -432,6 +472,10 @@ export function createUI(root) {
       elements.shell.dataset.clutch = clutchStone ? 'true' : 'false';
       elements.drawerSetup.dataset.ready = String(chargeReady);
       elements.modeSelect.value = state.gameMode;
+      elements.difficultySelect.value = ['club', 'regional', 'national', 'olympic'].includes(state.ai.difficulty)
+        ? state.ai.difficulty
+        : 'regional';
+      elements.difficultyGroup.hidden = !['exhibition', 'tournament'].includes(state.gameMode);
       elements.challengeSelect.value = state.selectedChallengeId ?? CHALLENGES[0]?.id ?? '';
       elements.cameraSelect.value = state.preferredCameraMode;
       elements.challengeGroup.hidden = state.gameMode !== 'challenge';
@@ -446,12 +490,17 @@ export function createUI(root) {
       elements.teamRed.classList.toggle('has-hammer', state.hammerTeam === 'red');
       elements.teamYel.classList.toggle('has-hammer', state.hammerTeam === 'yel');
 
-      elements.drawerStone.textContent = `STONE ${state.shotNumber + 1} / 16`;
-      elements.drawerCaption.textContent = travelPhase
-        ? 'Sweep to carry the stone farther and straighter.'
-        : chargeReady
-          ? 'Tap CHARGE, then hold and release on the ice.'
-          : 'Choose the shot type and turn before charging.';
+      const stoneCounter = formatStoneCounter(state);
+      const isGameOver = state.mode === 'game-over';
+      elements.drawerStone.textContent = stoneCounter;
+      elements.playAgainButton.hidden = !isGameOver;
+      elements.drawerCaption.textContent = isGameOver
+        ? `Final score: ${state.teams.red.name} ${state.totalScore.red} – ${state.totalScore.yel} ${state.teams.yel.name}.`
+        : travelPhase
+          ? 'Sweep to carry the stone farther and straighter.'
+          : chargeReady
+            ? 'Tap CHARGE, then hold and release on the ice.'
+            : 'Choose the shot type and turn before charging.';
 
       elements.callIntent.textContent = shotCall.intent;
       elements.callLine.textContent = shotCall.line;
@@ -459,13 +508,13 @@ export function createUI(root) {
       elements.callWeight.textContent = shotCall.weight;
 
       const chargePct = Math.round(state.powerCharge * 100);
-      const summary = `${shotCall.intent.toUpperCase()} · ${shotCall.handle.toUpperCase()} · ${chargePct}% · STONE ${state.shotNumber + 1}/16`;
+      const summary = `${shotCall.intent.toUpperCase()} · ${shotCall.handle.toUpperCase()} · ${chargePct}% · ${stoneCounter}`;
       elements.shotSummary.textContent = summary;
       elements.travelSummary.textContent = summary;
       elements.shotSummary.hidden = activeResult || !activeDelivery;
 
       elements.chargeButton.disabled = !chargeReady || !state.canThrow || travelPhase;
-      elements.chargeButton.textContent = state.powerArmed ? 'HOLD ON ICE' : 'CHARGE';
+      elements.chargeButton.textContent = isGameOver ? 'GAME OVER' : state.powerArmed ? 'HOLD ON ICE' : 'CHARGE';
 
       elements.drawerSetup.hidden = travelPhase;
       elements.drawerTravel.hidden = !travelPhase;
@@ -473,16 +522,23 @@ export function createUI(root) {
       elements.sweepButton.classList.toggle('is-active', state.sweeping);
 
       elements.shotButtons.forEach((buttonEl) => {
-        const isActive = buttonEl.dataset.preset === state.selectedWeight || (buttonEl.dataset.preset === 'takeout' && state.selectedWeight === 'takeout');
+        const isActive = state.shotTypeCommitted && buttonEl.dataset.preset === state.selectedWeight;
         buttonEl.dataset.active = String(isActive);
       });
       elements.turnButtons.forEach((buttonEl) => {
-        buttonEl.dataset.active = String(Number(buttonEl.dataset.spin) === state.spin);
+        buttonEl.dataset.active = String(state.turnCommitted && Number(buttonEl.dataset.spin) === state.spin);
       });
 
-      const broomLeft = `${broomPercent(state.aimX)}%`;
-      elements.broomMarker.style.left = broomLeft;
-      elements.broomMarker.style.opacity = travelPhase ? '0' : '1';
+      const hideBroom = travelPhase || isGameOver || state.renderer !== '3d' || state.preferredCameraMode === 'free';
+      if (state.broomScreen && Number.isFinite(state.broomScreen.x) && Number.isFinite(state.broomScreen.y)) {
+        elements.broomMarker.style.left = `${state.broomScreen.x}px`;
+        elements.broomMarker.style.top = `${state.broomScreen.y}px`;
+        elements.broomMarker.style.opacity = hideBroom || !state.broomScreen.visible ? '0' : '1';
+      } else {
+        elements.broomMarker.style.left = `${broomPercent(state.aimX)}%`;
+        elements.broomMarker.style.top = '19%';
+        elements.broomMarker.style.opacity = hideBroom ? '0' : '1';
+      }
 
       elements.powerArc.hidden = !(state.mode === 'power' && state.chargeAnchor);
       if (state.mode === 'power' && state.chargeAnchor) {
@@ -494,12 +550,15 @@ export function createUI(root) {
       }
 
       renderScoreTable(elements.scoreboardTable, state);
+      renderScoreTable(elements.railScoreboardTable, state);
       const filteredMessages = state.messages
         .filter((message) => !/(renderer|audio|initialized|safe mode|webgl|override|broadcast-channel|multiplayer status|mode ready)/i.test(message))
         .slice(0, 8);
-      setHtmlIfChanged(elements.messageList, filteredMessages
+      const messageMarkup = filteredMessages
         .map((message) => `<div class="message-item">${escapeHtml(message)}</div>`)
-        .join(''));
+        .join('');
+      setHtmlIfChanged(elements.messageList, messageMarkup);
+      setHtmlIfChanged(elements.railMessageList, messageMarkup);
 
       // Announce through dedicated live regions, written only on change, so the
       // per frame render never re-reads the whole message list aloud.
@@ -587,14 +646,14 @@ export function createUI(root) {
 
       if (activeResult) {
         elements.resultChip.hidden = false;
-        const resultTone = /SCORES|GOLD|SILVER|SHOT/i.test(state.resultChip.title)
+        const resultTone = /SCORES|GOLD|SILVER|BRONZE|SHOT/i.test(state.resultChip.title)
           ? 'good'
-          : /BLANK|MISS|Removed/i.test(state.resultChip.title)
+          : /BLANK|NO MEDAL|MISS|Removed/i.test(state.resultChip.title)
             ? 'warn'
             : 'neutral';
         elements.resultChip.dataset.tone = resultTone;
         elements.resultTitle.textContent = state.resultChip.title;
-        elements.resultDetail.textContent = state.resultChip.detail + ' · TAP TO CONTINUE';
+        elements.resultDetail.textContent = state.resultChip.detail + ' · TAP TO DISMISS';
       } else {
         elements.resultChip.hidden = true;
         delete elements.resultChip.dataset.tone;

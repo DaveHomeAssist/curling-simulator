@@ -35,6 +35,10 @@ export function calcScore(stones) {
   const threshold = opponentBest ? distToTee(opponentBest) : Infinity;
   const points = sorted.filter((stone) => stone.team === leadingTeam && distToTee(stone) < threshold).length;
 
+  if (points === 0) {
+    return { team: null, points: 0 };
+  }
+
   return {
     team: leadingTeam,
     points,

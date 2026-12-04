@@ -1,3 +1,4 @@
+import { PHYSICS } from '../physics/constants.js';
 import { SHOT_PRESETS } from '../game/shotPresets.js';
 import { AIM_LIMIT } from '../game/delivery.js';
 import { evaluateShot } from './evaluator.js';
@@ -81,7 +82,13 @@ export function applyExecutionNoise(shot, difficulty, random) {
   };
 }
 
-export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot) {
+export function wearVelocityScale(pebbleWear = 0) {
+  const wear = Math.max(0, Math.min(1, Number.isFinite(pebbleWear) ? pebbleWear : 0));
+  const wearBoost = 1 + wear * PHYSICS.PEBBLE_WEAR_MU_SCALE;
+  return Math.pow(wearBoost, 1 / (2 + PHYSICS.MU_VELOCITY_EXPONENT));
+}
+
+export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot, pebbleWear = 0) {
   const config = normalizeDifficulty(difficulty);
   const random = createRandom(JSON.stringify({
     stones: cloneValue(stones),
@@ -90,13 +97,14 @@ export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot
   }));
   const aimPositions = buildSamples(config.samples, -AIM_LIMIT, AIM_LIMIT);
   const spinOptions = [-1, 1];
+  const wearScale = wearVelocityScale(pebbleWear);
 
   let best = null;
 
   for (const aimX of aimPositions) {
     for (const weight of WEIGHT_OPTIONS) {
       for (const spin of spinOptions) {
-        const velocity = weight.velocity;
+        const velocity = weight.velocity * wearScale;
         const result = evaluateFn(cloneValue(stones), aimX, velocity, spin, team);
         const candidate = {
           aimX,

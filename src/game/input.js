@@ -98,7 +98,13 @@ export function bindInput(state, elements, services) {
 
   function onKeyDown(event) {
     if (event.code === 'Escape') { cancelGesture(); closeModal(state); return; }
-    if (state.modal || event.target?.closest?.('button, select, input, textarea, [contenteditable="true"]')) return;
+    if (state.modal || event.target?.closest?.('select, input, textarea, [contenteditable="true"]')) return;
+    const focusedButton = event.target?.closest?.('button');
+    const isSpaceOnArmedCharge = event.code === 'Space' && state.powerArmed && focusedButton === elements.chargeButton;
+    const isSpaceDuringTravel = event.code === 'Space' && state.mode === 'travel';
+    const isDockAimOrPresetKey = Boolean(focusedButton?.closest?.('.shot-drawer'))
+      && (event.code in PRESET_KEYS || ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'KeyQ', 'KeyE'].includes(event.code));
+    if (focusedButton && !isSpaceOnArmedCharge && !isSpaceDuringTravel && !isDockAimOrPresetKey) return;
     if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
     if (event.repeat && event.code === 'Space') return;
     if (!isHumanTurn(state)) return;
@@ -120,6 +126,10 @@ export function bindInput(state, elements, services) {
         if (state.mode === 'travel') {
           state.sweeping = true;
         } else if (isHumanTurn(state) && state.powerArmed) {
+          if (!state.chargeAnchor) {
+            const rect = surface.getBoundingClientRect();
+            setChargeAnchor(state, rect.width / 2, rect.height * 0.78);
+          }
           beginCharge(state);
         } else if (isHumanTurn(state) && state.shotTypeCommitted && state.turnCommitted) {
           armCharge(state);
@@ -136,9 +146,6 @@ export function bindInput(state, elements, services) {
       case 'KeyF':
         if (document.fullscreenElement) document.exitFullscreen();
         else document.querySelector('#app').requestFullscreen?.();
-        break;
-      case 'Escape':
-        closeModal(state);
         break;
       default:
         break;
@@ -172,7 +179,14 @@ export function bindInput(state, elements, services) {
   elements.turnButtons?.forEach((button) => {
     button.addEventListener('click', () => setSpin(state, Number(button.dataset.spin)));
   });
-  elements.chargeButton?.addEventListener('click', () => armCharge(state));
+  elements.chargeButton?.addEventListener('click', () => {
+    armCharge(state);
+    if (state.powerArmed) {
+      const rect = surface.getBoundingClientRect();
+      setChargeAnchor(state, rect.width / 2, rect.height * 0.78);
+      elements.chargeButton.blur?.();
+    }
+  });
   elements.sweepButton?.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     state.sweeping = true;
@@ -183,6 +197,19 @@ export function bindInput(state, elements, services) {
   elements.sweepButton?.addEventListener('pointerup', stopSweep);
   elements.sweepButton?.addEventListener('pointercancel', stopSweep);
   elements.sweepButton?.addEventListener('pointerleave', stopSweep);
+  elements.sweepButton?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      state.sweeping = true;
+    }
+  });
+  elements.sweepButton?.addEventListener('keyup', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      state.sweeping = false;
+    }
+  });
+  elements.sweepButton?.addEventListener('blur', stopSweep);
   elements.challengeSelect?.addEventListener('change', (event) => {
     const selected = CHALLENGES.find((challenge) => challenge.id === event.target.value);
     if (selected) {
@@ -210,7 +237,23 @@ export function bindInput(state, elements, services) {
     cancelGesture();
     toggleModal(state, 'settings');
   });
-  elements.audioToggle?.addEventListener('click', () => toggleAudioEnabled(state));
+  elements.audioToggle?.addEventListener('click', () => {
+    if (services.audio?.setEnabled) services.audio.setEnabled(!state.audio.enabled);
+    else toggleAudioEnabled(state);
+  });
+  elements.difficultySelect?.addEventListener('change', (event) => {
+    const level = event.target.value;
+    if (['club', 'regional', 'national', 'olympic'].includes(level)) {
+      state.ai.difficulty = level;
+      state.exhibitionDifficulty = level;
+    }
+  });
+  elements.resultChip?.addEventListener('click', () => {
+    state.resultChip = null;
+  });
+  elements.playAgainButton?.addEventListener('click', () => {
+    startMode(state, state.gameMode);
+  });
   elements.rendererToggle?.addEventListener('click', () => {
     const next = state.renderer === '3d' ? '2d' : '3d';
     if (next === '3d' && !state.rendererReady) return;
