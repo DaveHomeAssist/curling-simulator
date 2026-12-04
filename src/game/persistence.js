@@ -1,7 +1,9 @@
 import { PHYSICS } from '../physics/constants.js';
 
 export const STORAGE_KEY = 'curling-simulator:session';
-export const SNAPSHOT_VERSION = 1;
+// Version 2: stone positions are on the WCF length sheet (tee at 38.405 m).
+// Version 1 saves used the old 23.47 m sheet and are not resumed.
+export const SNAPSHOT_VERSION = 2;
 
 const RESUMABLE_MODES = ['exhibition', 'practice', 'challenge', 'tournament'];
 

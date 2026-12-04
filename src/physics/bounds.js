@@ -17,3 +17,26 @@ export function enforceSheetBounds(stone) {
   }
   return stone;
 }
+
+// WCF hog rule: a delivered stone that comes to rest without its whole body
+// past the inside edge of the far hog line is removed, unless it struck
+// another stone in play on the way. Returns true when the stone was removed.
+export function clearedHogLine(stone) {
+  const radius = stone?.radius ?? PHYSICS.STONE_RADIUS;
+  return (stone?.y ?? 0) - radius >= SHEET.HOG_LINE_Y;
+}
+
+export function applyHogRule(delivered, touchedAnotherStone = false) {
+  if (!delivered || delivered.removed || touchedAnotherStone) return false;
+  if (clearedHogLine(delivered)) return false;
+  delivered.removed = true;
+  delivered.inPlay = false;
+  delivered.moving = false;
+  delivered.vx = 0;
+  delivered.vy = 0;
+  return true;
+}
+
+export function eventsTouch(events, stoneId) {
+  return events.some((event) => event.pair?.includes(stoneId));
+}

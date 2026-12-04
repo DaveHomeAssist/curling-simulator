@@ -1,6 +1,6 @@
 import { PHYSICS } from './constants.js';
 import { resolveChain } from './collision.js';
-import { enforceSheetBounds } from './bounds.js';
+import { applyHogRule, enforceSheetBounds, eventsTouch } from './bounds.js';
 import { createStone, stepPhysics } from './stone.js';
 
 function cloneStone(stone) {
@@ -43,6 +43,7 @@ export function simulateTrajectory(initialStone, stones, options = {}) {
   const releasedStoneId = delivered.id;
 
   let elapsedTime = 0;
+  let deliveredTouched = false;
   trajectory.push({ x: delivered.x, y: delivered.y, vx: delivered.vx, vy: delivered.vy, t: elapsedTime });
 
   while (elapsedTime < maxTime && world.some(isMoving)) {
@@ -57,7 +58,8 @@ export function simulateTrajectory(initialStone, stones, options = {}) {
       }
     }
 
-    resolveChain(world);
+    const events = resolveChain(world);
+    deliveredTouched ||= eventsTouch(events, releasedStoneId);
 
     elapsedTime += dt;
     trajectory.push({
@@ -69,8 +71,17 @@ export function simulateTrajectory(initialStone, stones, options = {}) {
     });
   }
 
+  // Same end of shot rule the live game applies, so the AI sees hogged stones
+  // as removed. Skipped when the run was cut off before every stone stopped.
+  const settled = !world.some(isMoving);
+  const hogged = settled && options.applyHogRule !== false
+    ? applyHogRule(delivered, deliveredTouched)
+    : false;
+
   return {
     stones: world,
+    hogged,
+    deliveredTouched,
     trajectory,
     releasedStoneId,
     elapsedTime,

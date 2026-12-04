@@ -8,15 +8,33 @@ const deepFreeze = (value) => {
   return value;
 };
 
+// World Curling sheet, measured down the sheet from the near hack line
+// (y = 0). Line positions are the WCF distances: tee to inside edge of the hog
+// line 6.401 m, tee to outside edge of the back line 1.829 m, hack line to tee
+// 3.658 m, tee to tee 34.747 m. The delivered stone is released at the near hog
+// line and plays to the far house.
+const HACK_TO_TEE = 3.658;
+const TEE_TO_TEE = 34.747;
+const TEE_TO_HOG = 6.401;
+const TEE_TO_BACK = 1.829;
+const TEE_TO_END = 5.486;
+
 export const SHEET = deepFreeze({
   WIDTH: 4.75,
-  LENGTH: 44.5,
+  // Hack line to the far end board. The 1.829 m of ice behind the near hack is
+  // never played on and is not modelled.
+  LENGTH: HACK_TO_TEE + TEE_TO_TEE + TEE_TO_END,
   HACK_Y: 0,
-  HOG_LINE_Y: 6.4,
-  TEE_Y: 23.47,
-  BACK_LINE_Y: 29,
-  HOUSE_RADIUS: 1.83,
-  BUTTON_RADIUS: 0.15,
+  NEAR_BACK_LINE_Y: HACK_TO_TEE - TEE_TO_BACK,
+  NEAR_TEE_Y: HACK_TO_TEE,
+  NEAR_HOG_LINE_Y: HACK_TO_TEE + TEE_TO_HOG,
+  // Far (playing end) hog line, inside edge. A delivered stone must clear it.
+  HOG_LINE_Y: HACK_TO_TEE + TEE_TO_TEE - TEE_TO_HOG,
+  TEE_Y: HACK_TO_TEE + TEE_TO_TEE,
+  BACK_LINE_Y: HACK_TO_TEE + TEE_TO_TEE + TEE_TO_BACK,
+  FAR_HACK_Y: HACK_TO_TEE + TEE_TO_TEE + HACK_TO_TEE,
+  HOUSE_RADIUS: 1.829,
+  BUTTON_RADIUS: 0.152,
 });
 
 export const PHYSICS = deepFreeze({

@@ -2,6 +2,17 @@
 
 Grouped by development day. See `git log` for the full commit-level history.
 
+## 2026-12-04 — Audit P2 fixes: real sheet, hog rule, curl, AI worker
+
+- The sheet now uses World Curling distances (tee at 38.405 m from the hack, hog line 6.401 m and back line 1.829 m from the tee). Stones are released at the near hog line, weight presets were recalibrated (default draw reaches the tee, 13.3 s hog to hog) and challenge spots moved onto the real sheet. Saved sessions from the old sheet are not resumed.
+- Hog rule: the whole stone must clear the far hog line, unless it struck another stone in play. Applied in the live game and in the AI's simulator.
+- Curl turns the velocity across the direction of travel and no longer adds or removes speed.
+- AI difficulty is execution error at release: the search runs on a clean grid and the chosen shot is then jittered by difficulty.
+- The AI shot search runs in a Web Worker, overlapping the think pause instead of freezing the frame. Falls back inline when workers are unavailable.
+- WebGL context loss: the 3D renderer stops drawing while the context is lost, the 2D sheet stands in, and the 3D view resumes on restore.
+- New pull request workflow runs tests and the Pages build for curling changes.
+- Message list and score table are rewritten only when their content changes.
+
 ## 2026-08-26 — Audit remediation: challenge flow, real tournament bracket, CI test gate, session persistence
 
 - Shot Challenge no longer scores/advances an end after its single delivery: the drill, stones, medal, and summary stay on screen, the result chip shows the medal, and a working Try Again (plus Reset) reseeds the drill (audit H-1).

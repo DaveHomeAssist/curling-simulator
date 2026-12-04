@@ -13,6 +13,7 @@ A browser-based Olympic curling game with a real physics model — velocity-depe
 | `src/audio/` | Procedural audio — rumble, scrape, impact, and crowd ambience, with an optional sample-based path |
 | `scripts/calibrate.py`, `scripts/calibrate_v2.py` | Python scripts used to calibrate the friction/curl model against published curling physics benchmarks |
 | `.github/workflows/pages.yml` | Builds with Vite and deploys `dist/` to GitHub Pages on every push to `main` |
+| `.github/workflows/curling-check.yml` | Runs the tests and the Pages build on every pull request that touches curling source |
 | `docs/PLAYER_GUIDE.md` | How to play — controls, shot types, scoring, game modes |
 
 ## How to run
@@ -27,6 +28,7 @@ npm test           # run the Vitest suite (physics, AI, audio, challenges)
 
 ## Conventions
 
-- **Units**: the physics engine works in real-world SI units — metres for position/distance, m/s for velocity, and a 44.5m × 4.75m sheet (`src/physics/constants.js`) matching regulation curling ice.
-- **Coordinate system**: `y` runs down the sheet from the hack (`y = 0`) through the hog line, to the tee line (button, `y = 23.47`) and back line (`y = 29`); `x` is centered on the sheet (`0`), with the house radius and stone radius also defined in `constants.js`.
+- **Units**: the physics engine works in real-world SI units: metres for position and distance, m/s for velocity, on a 4.75 m wide sheet laid out to World Curling distances (`src/physics/constants.js`).
+- **Coordinate system**: `y` runs down the sheet from the near hack line (`y = 0`) past the near tee (`3.658`) and the near hog line (`10.059`, where the stone is released), then the far hog line (`32.004`), the far tee line (button, `38.405`) and the far back line (`40.234`) to the far end board (`43.891`). `x` is centered on the sheet (`0`). Hog line to tee is 6.401 m, tee to back line 1.829 m, tee to tee 34.747 m, as on a WCF sheet.
+- **Rules applied by the sim**: a delivered stone is removed unless its whole body clears the far hog line, except when it struck another stone in play; a stone touching the back line or the house edge is still in play and counts.
 - **Calibration**: friction/curl coefficients were tuned against published curling physics benchmarks (see `VALIDATION_RESEARCH.md` and `src/physics/validation.test.js`) rather than picked arbitrarily.

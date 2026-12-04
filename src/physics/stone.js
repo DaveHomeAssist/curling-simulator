@@ -55,10 +55,21 @@ export function stepPhysics(stone, dt, sweeping = false, pebbleWear = 0) {
     stone.vx = nx * nextSpeed;
     stone.vy = ny * nextSpeed;
 
-    if (Math.abs(spin) > 0) {
+    if (Math.abs(spin) > 0 && nextSpeed > 0) {
+      // Curl is a sideways acceleration, perpendicular to the direction of
+      // travel. It bends the path and does no work, so it turns the velocity
+      // without changing speed. A stone sliding up the sheet curls along +x for
+      // positive spin; a stone knocked sideways or backwards bends the same way
+      // relative to its own heading.
       const curlMultiplier = sweeping ? PHYSICS.SWEEP_CURL_MULTIPLIER : 1;
       const curl = PHYSICS.CURL_K * (spin / Math.max(speed, 0.1)) * curlMultiplier;
-      stone.vx += curl * dt;
+      const turn = (curl * dt) / nextSpeed;
+      const cos = Math.cos(turn);
+      const sin = Math.sin(turn);
+      const vx = stone.vx;
+      const vy = stone.vy;
+      stone.vx = vx * cos + vy * sin;
+      stone.vy = vy * cos - vx * sin;
     }
   }
 

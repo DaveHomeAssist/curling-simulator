@@ -79,10 +79,11 @@ function buildTextState(state) {
   }));
 
   return JSON.stringify({
-    coordinateSystem: 'x centered across the sheet, y from hack toward house',
+    coordinateSystem: 'x centered across the sheet, y from the near hack line toward the far house (WCF distances, tee at 38.405 m)',
     mode: state.mode,
     gameMode: state.gameMode,
     renderer: state.renderer,
+    webglContextLost: Boolean(state.webglContextLost),
     cameraMode: state.cameraMode,
     orbit: state.orbit ?? null,
     sweeping: state.sweeping,
@@ -161,8 +162,14 @@ function mount() {
       renderer2d.resize(rect.width, rect.height);
       renderer3d.resize(rect.width, rect.height);
     },
+    // While the WebGL context is lost the 2D sheet stands in, so the game stays
+    // visible and playable until the browser restores the 3D context.
+    uses3d(currentState) {
+      return currentState.renderer === '3d' && currentState.rendererReady && !renderer3d.isContextLost?.();
+    },
     sync(currentState, movingStone) {
-      const use3d = currentState.renderer === '3d' && currentState.rendererReady;
+      const use3d = renderBridge.uses3d(currentState);
+      currentState.webglContextLost = Boolean(renderer3d.isContextLost?.());
       renderer2d.setVisible(!use3d);
       renderer3d.setVisible(use3d);
       renderer2d.sync(currentState);
@@ -171,7 +178,7 @@ function mount() {
       multiplayer.sync();
     },
     render() {
-      if (state.renderer === '3d' && state.rendererReady) renderer3d.render();
+      if (renderBridge.uses3d(state)) renderer3d.render();
       else renderer2d.render();
     },
   };

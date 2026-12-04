@@ -1,3 +1,4 @@
+import { SHEET } from '../physics/constants.js';
 import { describe, it, expect } from 'vitest';
 import { syncAiShot, prepareNextEnd, createGameState, startMode, releaseShot, setAim, setPowerCharge, setSpin, setWeightPreset, setCameraMode } from './state.js';
 import { createLoop } from './loop.js';
@@ -60,7 +61,7 @@ describe('curling stress regression', () => {
     releaseShot(state); createLoop(state, {}).step(90000);
     const stone = state.stones[0];
     expect(stone.removed).toBe(false);
-    expect(Math.hypot(stone.x, stone.y - 23.47)).toBeLessThan(1.83);
+    expect(Math.hypot(stone.x, stone.y - SHEET.TEE_Y)).toBeLessThan(SHEET.HOUSE_RADIUS);
   });
   it('launches an AI delivery at the speed it evaluated', () => {
     const state = createGameState();

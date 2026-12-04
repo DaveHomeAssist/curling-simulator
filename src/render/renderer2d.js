@@ -75,6 +75,7 @@ export function createRenderer2D(canvas) {
       ctx.setLineDash([]);
     };
 
+    line(SHEET.NEAR_HOG_LINE_Y, '#ff0040', [6, 6]);
     line(SHEET.HOG_LINE_Y, '#ff0040');
     line(SHEET.BACK_LINE_Y, '#00ffff');
     line(SHEET.TEE_Y, '#00ffff');
@@ -239,7 +240,7 @@ export function createRenderer2D(canvas) {
   }
 
   function drawAim(state) {
-    const hack = worldToScreen(0, SHEET.HACK_Y + PHYSICS.STONE_RADIUS * 2.2);
+    const hack = worldToScreen(0, SHEET.NEAR_HOG_LINE_Y - PHYSICS.STONE_RADIUS);
     const broom = worldToScreen(state.aimX, SHEET.TEE_Y - 1.6);
     ctx.save();
     ctx.strokeStyle = state.spin > 0 ? '#00ffff' : '#ff0040';

@@ -1,7 +1,8 @@
 import { SHOT_PRESETS } from '../game/shotPresets.js';
+import { SHEET } from '../physics/constants.js';
 import { evaluateShot } from './evaluator.js';
 
-const SHEET_WIDTH = 4.75;
+const SHEET_WIDTH = SHEET.WIDTH;
 const DIFFICULTY = {
   club: { samples: 20, aimNoise: 0.3, velocityNoise: 0.15 },
   regional: { samples: 28, aimNoise: 0.15, velocityNoise: 0.08 },
@@ -63,6 +64,24 @@ function normalizeDifficulty(difficulty) {
   return DIFFICULTY[difficulty] ?? DIFFICULTY.regional;
 }
 
+function clampAim(aimX) {
+  return Math.max(-SHEET_WIDTH / 2 + 0.2, Math.min(SHEET_WIDTH / 2 - 0.2, aimX));
+}
+
+// Difficulty is execution error, as for a human thrower: the AI reads the
+// house on a clean grid and picks its best call, then misses that call by a
+// seeded amount when it lets go. Searching jittered samples and then throwing
+// the winner exactly would hand a weaker AI the luckiest sample instead.
+export function applyExecutionNoise(shot, difficulty, random) {
+  const config = normalizeDifficulty(difficulty);
+  return {
+    ...shot,
+    aimX: clampAim(shot.aimX + gaussian(random) * config.aimNoise),
+    velocity: shot.velocity * (1 + gaussian(random) * config.velocityNoise),
+    planned: { aimX: shot.aimX, velocity: shot.velocity },
+  };
+}
+
 export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot) {
   const config = normalizeDifficulty(difficulty);
   const random = createRandom(JSON.stringify({
@@ -75,11 +94,10 @@ export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot
 
   let best = null;
 
-  for (const baseAimX of aimPositions) {
+  for (const aimX of aimPositions) {
     for (const weight of WEIGHT_OPTIONS) {
       for (const spin of spinOptions) {
-        const aimX = Math.max(-SHEET_WIDTH / 2 + 0.2, Math.min(SHEET_WIDTH / 2 - 0.2, baseAimX + gaussian(random) * config.aimNoise));
-        const velocity = weight.velocity * (1 + gaussian(random) * config.velocityNoise);
+        const velocity = weight.velocity;
         const result = evaluateFn(cloneValue(stones), aimX, velocity, spin, team);
         const candidate = {
           aimX,
@@ -96,11 +114,15 @@ export function findBestShot(stones, team, difficulty, evaluateFn = evaluateShot
     }
   }
 
-  return best ?? {
-    aimX: 0,
-    velocity: 0,
-    spin: 1,
-    expectedScore: 0,
-    shotType: 'draw',
-  };
+  if (!best) {
+    return {
+      aimX: 0,
+      velocity: 0,
+      spin: 1,
+      expectedScore: 0,
+      shotType: 'draw',
+    };
+  }
+
+  return applyExecutionNoise(best, difficulty, random);
 }

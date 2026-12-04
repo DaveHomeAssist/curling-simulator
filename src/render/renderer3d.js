@@ -4,13 +4,18 @@ import { buildStone } from './models/stone.js';
 import { buildArena } from './models/arena.js';
 import { updateIceMaterial } from './models/iceShader.js';
 import { PHYSICS, SHEET } from '../physics/constants.js';
+import { watchContextLoss } from './contextLoss.js';
 
+// Poses are placed relative to the release point and the far tee so they
+// follow the sheet geometry.
+const RELEASE_Z = SHEET.NEAR_HOG_LINE_Y;
+const TEE_Z = SHEET.TEE_Y;
 const CAMERA_POSES = {
-  delivery: { position: [6, 8, 9], target: [0, 0.18, 20] },
-  follow: { position: [0, 4.7, -5.6], target: [0, 0.18, 14.5] },
-  house: { position: [0, 10.5, 23.47], target: [0, 0, 23.47] },
-  broadcast: { position: [7.8, 6.6, 20], target: [0, 0, 24] },
-  free: { position: [0, 9, 8], target: [0, 0, 20] },
+  delivery: { position: [6, 8, RELEASE_Z + 8.5], target: [0, 0.18, TEE_Z - 3.5] },
+  follow: { position: [0, 4.7, RELEASE_Z - 6], target: [0, 0.18, RELEASE_Z + 14] },
+  house: { position: [0, 10.5, TEE_Z], target: [0, 0, TEE_Z] },
+  broadcast: { position: [7.8, 6.6, TEE_Z - 3.5], target: [0, 0, TEE_Z + 0.5] },
+  free: { position: [0, 9, RELEASE_Z + 7.5], target: [0, 0, TEE_Z - 3.5] },
 };
 
 function worldToScene(stone) {
@@ -28,7 +33,7 @@ function getDeadStoneSlot(stones, stone) {
   return {
     x: side * (SHEET.WIDTH / 2 + 0.72 + (slot % 2) * 0.22),
     y: 0.12,
-    z: 4.2 + Math.floor(slot / 2) * 0.42,
+    z: SHEET.NEAR_HOG_LINE_Y + 1 + Math.floor(slot / 2) * 0.42,
   };
 }
 
@@ -63,6 +68,17 @@ export function createRenderer3D(container) {
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   container.appendChild(renderer.domElement);
+
+  // Skip drawing while the WebGL context is lost; on restore re-size the
+  // canvas and refresh shadows.
+  let lastSize = null;
+  const contextWatch = watchContextLoss(renderer.domElement, {
+    onRestored() {
+      renderer.shadowMap.needsUpdate = true;
+      if (lastSize) resize(lastSize.width, lastSize.height);
+    },
+  });
+  const isContextLost = () => contextWatch.isLost();
 
   const root = new THREE.Group();
   scene.add(root);
@@ -317,13 +333,15 @@ export function createRenderer3D(container) {
     const desired = new THREE.Vector3(
       pose.position[0] + (state.cameraMode === 'follow' && movingStone ? movingStone.x * 0.24 : 0),
       pose.position[1],
-      pose.position[2] + (state.cameraMode === 'follow' && movingStone ? movingStone.y - 12 : 0),
+      pose.position[2] + (state.cameraMode === 'follow' && movingStone ? movingStone.y - RELEASE_Z - 12 : 0),
     );
     camera.position.lerp(desired, 0.08);
     camera.lookAt(focusX, pose.target[1], focusZ);
   }
 
   function resize(width, height) {
+    lastSize = { width, height };
+    if (isContextLost()) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(1, height);
     camera.updateProjectionMatrix();
@@ -397,7 +415,7 @@ export function createRenderer3D(container) {
       const cx = state.aimX;
       const cz = state.effects.sweepTrail.length > 0
         ? state.effects.sweepTrail[state.effects.sweepTrail.length - 1].y
-        : 21.97;
+        : SHEET.TEE_Y - 1.5;
       const pos = sweepGeometry.attributes.position;
       for (let i = 0; i < SWEEP_COUNT; i += 1) {
         const angle = Math.random() * Math.PI * 2;
@@ -476,7 +494,9 @@ export function createRenderer3D(container) {
   return {
     resize,
     sync,
+    isContextLost,
     render() {
+      if (isContextLost()) return;
       renderer.render(scene, camera);
       // Item 14: Vignette overlay pass
       renderer.autoClear = false;
@@ -492,6 +512,7 @@ export function createRenderer3D(container) {
       input.removeEventListener('pointerup', orbitUp);
       input.removeEventListener('pointercancel', orbitUp);
       input.removeEventListener('wheel', wheel);
+      contextWatch.dispose();
       renderer.dispose();
     },
   };

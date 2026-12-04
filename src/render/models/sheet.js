@@ -2,6 +2,19 @@ import { COLORS, SHEET } from './constants.js';
 import { SHEET as PLAYING_SHEET } from '../../physics/constants.js';
 import { createIceMaterial } from './iceShader.js';
 
+// Pure so tests can check the drawn lines against the rule constants.
+export function sheetLinePositions() {
+  return {
+    red: [PLAYING_SHEET.NEAR_HOG_LINE_Y, PLAYING_SHEET.HOG_LINE_Y],
+    blue: [
+      PLAYING_SHEET.NEAR_BACK_LINE_Y,
+      PLAYING_SHEET.NEAR_TEE_Y,
+      PLAYING_SHEET.TEE_Y,
+      PLAYING_SHEET.BACK_LINE_Y,
+    ],
+  };
+}
+
 function makeLineGeometry(THREERef, length, thickness = 0.025, depth = 0.002) {
   return new THREERef.BoxGeometry(length, depth, thickness);
 }
@@ -154,11 +167,13 @@ export function buildSheet(THREERef = globalThis.THREE) {
   farEndBoard.position.z = SHEET.length - SHEET.boardThickness / 2;
   group.add(farEndBoard);
 
-  addLine(THREE, group, SHEET.width, PLAYING_SHEET.HOG_LINE_Y, COLORS.sheetRed);
-  addLine(THREE, group, SHEET.width, PLAYING_SHEET.BACK_LINE_Y, COLORS.sheetBlue);
-  addLine(THREE, group, SHEET.width, SHEET.length - SHEET.hogToTee, COLORS.sheetRed);
-  addLine(THREE, group, SHEET.width, SHEET.length - SHEET.backLineFromTee, COLORS.sheetBlue);
+  // Every line sits where the rules use it: the delivery end (near back line,
+  // near tee and house, near hog line where the stone is released) and the
+  // playing end (far hog line, tee, house, back line).
+  for (const y of sheetLinePositions().red) addLine(THREE, group, SHEET.width, y, COLORS.sheetRed);
+  for (const y of sheetLinePositions().blue) addLine(THREE, group, SHEET.width, y, COLORS.sheetBlue);
   addDashedCenterLine(THREE, group, SHEET.length);
+  addHouseRings(THREE, group, PLAYING_SHEET.NEAR_TEE_Y);
   addHouseRings(THREE, group, SHEET.hackToTee);
 
   // Item 10: Ice branding decal (faint text on ice)
@@ -231,7 +246,7 @@ export function buildSheet(THREERef = globalThis.THREE) {
   hacks.add(nearHackOther);
 
   const farHack = nearHack.clone();
-  farHack.position.z = SHEET.length - 0.12;
+  farHack.position.z = PLAYING_SHEET.FAR_HACK_Y;
   hacks.add(farHack);
 
   const farHackOther = farHack.clone();

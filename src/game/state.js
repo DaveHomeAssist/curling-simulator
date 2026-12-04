@@ -235,6 +235,7 @@ export function createGameState() {
     sweeping: false,
     preview: [],
     lastReleased: null,
+    deliveredTouched: false,
     messages: [
       'Drag to aim, hold to charge, release to throw.',
       'Space sweeps once the stone is in motion.',
@@ -432,6 +433,7 @@ export function releaseShot(state, now = state.clock ?? performance.now()) {
   state.stones.push(stone);
   state.movingStoneId = stone.id;
   state.lastReleased = stone.id;
+  state.deliveredTouched = false;
   state.stats.shotsTaken += 1;
   state.shotNumber += 1;
   state.turnStartedAt = now;

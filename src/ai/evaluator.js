@@ -1,9 +1,12 @@
 import { isInHouse } from '../physics/scoring.js';
+import { SHEET } from '../physics/constants.js';
+import { clearedHogLine } from '../physics/bounds.js';
 
-const HOUSE_CENTER = { x: 0, y: 23.47 };
-const HOUSE_RADIUS = 1.83;
-const BUTTON_RADIUS = 0.61;
-const HOG_LINE_Y = 10;
+const HOUSE_CENTER = { x: 0, y: SHEET.TEE_Y };
+const HOUSE_RADIUS = SHEET.HOUSE_RADIUS;
+// Four foot ring: the evaluator treats anything inside it as a made draw.
+const FOUR_FOOT_RADIUS = 0.61;
+const HOG_LINE_Y = SHEET.HOG_LINE_Y;
 const TOUCH_TOLERANCE = 0.31;
 
 function cloneValue(value) {
@@ -110,7 +113,7 @@ function classifyShot({ opponentRemoved, ownRemoved, finalDistance, touchedStone
   if (touchedStone && finalDistance <= HOUSE_RADIUS) {
     return 'freeze';
   }
-  if (finalDistance <= BUTTON_RADIUS) {
+  if (finalDistance <= FOUR_FOOT_RADIUS) {
     return 'draw';
   }
   if (finalDistance <= 1.22) {
@@ -144,7 +147,7 @@ export function evaluateShot(stones, aimX, velocity, spin, team, simulateTraject
   score -= ownRemoved * 110;
   score += teamStonesInHouse * 30;
 
-  if (finalDistance <= BUTTON_RADIUS) {
+  if (finalDistance <= FOUR_FOOT_RADIUS) {
     score += 200;
   }
 
@@ -152,7 +155,9 @@ export function evaluateShot(stones, aimX, velocity, spin, team, simulateTraject
     score += 40;
   }
 
-  const deliveredStoneCrossedHog = (finalStone?.y ?? 0) >= HOG_LINE_Y;
+  const deliveredStoneCrossedHog = Boolean(finalStone) && stoneIsAlive(finalStone)
+    ? clearedHogLine(finalStone) || result?.deliveredTouched === true
+    : (finalStone?.y ?? 0) >= HOG_LINE_Y;
   if (!deliveredStoneCrossedHog) {
     score -= 100;
   }

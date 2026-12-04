@@ -12,10 +12,21 @@ function option(value, label) {
   return `<option value="${value}">${label}</option>`;
 }
 
-function renderScoreTable(table, state) {
+// The UI renders every frame. Rewriting innerHTML each time rebuilds the DOM,
+// drops text selection and would re-announce any live region, so markup is
+// only written when it changed.
+const lastHtml = new WeakMap();
+export function setHtmlIfChanged(element, html) {
+  if (!element || lastHtml.get(element) === html) return false;
+  element.innerHTML = html;
+  lastHtml.set(element, html);
+  return true;
+}
+
+export function buildScoreTableHtml(state) {
   const endCount = Math.max(state.scoreByEnd.red.length, state.scoreByEnd.yel.length, 1);
   const endHeaders = Array.from({ length: endCount }, (_, index) => `<th>${index + 1}</th>`).join('');
-  table.innerHTML = `
+  return `
     <thead>
       <tr><th>Team</th>${endHeaders}<th>T</th></tr>
     </thead>
@@ -24,6 +35,10 @@ function renderScoreTable(table, state) {
       <tr><td>YEL</td>${Array.from({ length: endCount }, (_, index) => `<td>${state.scoreByEnd.yel[index] ?? ''}</td>`).join('')}<td>${state.totalScore.yel}</td></tr>
     </tbody>
   `;
+}
+
+function renderScoreTable(table, state) {
+  setHtmlIfChanged(table, buildScoreTableHtml(state));
 }
 
 function broomPercent(aimX) {
@@ -456,9 +471,9 @@ export function createUI(root) {
       const filteredMessages = state.messages
         .filter((message) => !/(renderer|audio|initialized|safe mode|webgl|override|broadcast-channel|multiplayer status|mode ready)/i.test(message))
         .slice(0, 8);
-      elements.messageList.innerHTML = filteredMessages
+      setHtmlIfChanged(elements.messageList, filteredMessages
         .map((message) => `<div class="message-item">${message}</div>`)
-        .join('');
+        .join(''));
 
       const activeChallenge = CHALLENGES.find((challenge) => challenge.id === state.selectedChallengeId);
       elements.challengeDetail.textContent = state.gameMode === 'challenge' && activeChallenge

@@ -15,7 +15,10 @@ export function isInPlay(stone) {
     return false;
   }
 
-  return stone.y >= SHEET.HOG_LINE_Y && stone.y <= SHEET.BACK_LINE_Y;
+  // Same limits enforceSheetBounds uses: a stone still touching the back line
+  // is in play, so a stone biting the back of the house counts.
+  const radius = stone.radius ?? PHYSICS.STONE_RADIUS;
+  return stone.y >= SHEET.HOG_LINE_Y && stone.y <= SHEET.BACK_LINE_Y + radius;
 }
 
 export function calcScore(stones) {

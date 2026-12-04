@@ -1,11 +1,12 @@
+import { SHEET as PLAYING_SHEET } from '../../physics/constants.js';
+
+// Render dimensions follow the physics sheet so the drawn lines are the lines
+// the rules use.
 export const SHEET = Object.freeze({
-  length: 44.5,
+  length: PLAYING_SHEET.LENGTH,
   width: 5.0,
-  iceLength: 38.4,
-  iceWidth: 4.75,
-  hackToTee: 23.47,
-  hogToTee: 10.97,
-  backLineFromTee: 1.83,
+  iceWidth: PLAYING_SHEET.WIDTH,
+  hackToTee: PLAYING_SHEET.TEE_Y,
   houseRadii: [0.15, 0.61, 1.22, 1.83],
   boardHeight: 0.35,
   boardThickness: 0.12,

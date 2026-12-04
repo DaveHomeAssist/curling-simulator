@@ -1,25 +1,21 @@
 import { stepPhysics } from '../physics/stone.js';
 import { resolveChain } from '../physics/collision.js';
 import { getMovingStone, finalizeTravel, queueAiTurn, releaseShot, syncAiShot, updateCharge, updatePreview } from './state.js';
-import { findBestShot } from '../ai/shotSearch.js';
 import { evaluateShot } from '../ai/evaluator.js';
-import { simulateTrajectory } from '../physics/trajectory.js';
-import { enforceSheetBounds } from '../physics/bounds.js';
+import { buildAiTrajectoryRunner } from '../ai/planner.js';
+import { createAiPlanner } from '../ai/aiPlanner.js';
+import { applyHogRule, enforceSheetBounds, eventsTouch } from '../physics/bounds.js';
 import { SHEET } from '../physics/constants.js';
-import { createDelivery } from './delivery.js';
 
 const FIXED_DT = 1 / 120;
 
-export function buildAiTrajectoryRunner(getPebbleWear = () => 0) {
-  return (stones, aimX, velocity, spin, team) => {
-    const delivered = createDelivery(aimX, velocity, spin, team, 'ai');
-    return simulateTrajectory(delivered, stones, { pebbleWear: getPebbleWear() });
-  };
-}
+export { buildAiTrajectoryRunner };
 
 export function createLoop(state, services) {
   const aiRunner = buildAiTrajectoryRunner(() => state.pebbleWear);
   const evaluateAiShot = (stones, aimX, velocity, spin, team) => evaluateShot(stones, aimX, velocity, spin, team, aiRunner);
+  const aiPlanner = services.aiPlanner ?? createAiPlanner();
+  let aiJob = null;
   let accumulator = 0;
   let lastTime = performance.now();
   let rafId = 0;
@@ -58,6 +54,9 @@ export function createLoop(state, services) {
       }
 
       const events = resolveChain(state.stones);
+      if (state.lastReleased && eventsTouch(events, state.lastReleased)) {
+        state.deliveredTouched = true;
+      }
       if (events.length > 0) {
         services.audio?.onCollision(events);
         state.effects.impacts.push(...events.map((event) => ({ ...event, createdAt: now })));
@@ -79,9 +78,7 @@ export function createLoop(state, services) {
 
       if (!hadMotion && !state.stones.some((stone) => Math.abs(stone.vx) > 0.01 || Math.abs(stone.vy) > 0.01)) {
         const deliveredStone = state.stones.find((stone) => stone.id === state.lastReleased);
-        if (deliveredStone && deliveredStone.y < SHEET.HOG_LINE_Y) {
-          deliveredStone.removed = true;
-          deliveredStone.inPlay = false;
+        if (applyHogRule(deliveredStone, state.deliveredTouched)) {
           state.stats.hogViolations += 1;
         }
         finalizeTravel(state, now);
@@ -89,13 +86,32 @@ export function createLoop(state, services) {
       }
     } else if (state.ai.enabled && state.currentTeam === 'yel') {
       queueAiTurn(state, now);
-      if (state.ai.thinking && now >= state.ai.thinkUntil) {
-        const shot = findBestShot(state.stones, 'yel', state.ai.difficulty, evaluateAiShot);
-        syncAiShot(state, shot);
-        state.ai.thinking = false;
-        services.audio?.onSkipCall('hard');
-        releaseShot(state, now);
+      if (state.ai.thinking) {
+        // The search starts as soon as the AI starts thinking, so on a worker
+        // it overlaps the think pause instead of freezing the frame after it.
+        const turnKey = `${state.end}:${state.shotNumber}:${state.ai.thinkUntil}`;
+        if (!aiJob || aiJob.turnKey !== turnKey) {
+          aiJob?.cancel();
+          aiJob = aiPlanner.start({
+            stones: state.stones.map((stone) => ({ ...stone })),
+            team: 'yel',
+            difficulty: state.ai.difficulty,
+            pebbleWear: state.pebbleWear,
+          });
+          aiJob.turnKey = turnKey;
+        }
+        const shot = now >= state.ai.thinkUntil ? aiJob.take() : null;
+        if (shot) {
+          aiJob = null;
+          syncAiShot(state, shot);
+          state.ai.thinking = false;
+          services.audio?.onSkipCall('hard');
+          releaseShot(state, now);
+        }
       }
+    } else if (aiJob) {
+      aiJob.cancel();
+      aiJob = null;
     }
 
     services.effects?.tick(state, dt, now);
@@ -128,6 +144,13 @@ export function createLoop(state, services) {
     stop() {
       cancelAnimationFrame(rafId);
       rafId = 0;
+    },
+    dispose() {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      aiJob?.cancel();
+      aiJob = null;
+      aiPlanner.dispose?.();
     },
     step(ms = 16) {
       const steps = Math.max(1, Math.round(ms / (FIXED_DT * 1000)));
