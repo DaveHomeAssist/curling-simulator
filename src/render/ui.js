@@ -74,6 +74,10 @@ function formatStoneCounter(state) {
   return `STONE ${current} / 16`;
 }
 
+export function shouldShowTutorial(pending, state) {
+  return Boolean(pending) && !state?.intro?.active;
+}
+
 export function createUI(root) {
   root.innerHTML = `
     <div class="mobile-shell" data-phase="setup">
@@ -121,7 +125,7 @@ export function createUI(root) {
             </button>
             <div class="tutorial-card" id="tutorial-panel" hidden>
               <div class="tutorial-step"><span>1</span><strong>Drag to place the broom.</strong></div>
-              <div class="tutorial-step"><span>2</span><strong>Pick shot and turn, then tap CHARGE.</strong></div>
+              <div class="tutorial-step"><span>2</span><strong>Change the shot or turn if you like, then tap CHARGE.</strong></div>
               <div class="tutorial-step"><span>3</span><strong>Hold and release to throw. Sweep while the stone runs.</strong></div>
               ${button('Got it', 'drawer-button drawer-button-primary', { id: 'tutorial-dismiss', type: 'button' })}
             </div>
@@ -441,15 +445,17 @@ export function createUI(root) {
   });
 
   const tutorialKey = 'curling-simulator:tutorial-dismissed';
+  // The first visit tutorial waits until the 3D intro has finished or been
+  // skipped, so the two never cover the sheet at the same time.
+  let tutorialPending = false;
   try {
-    if (localStorage.getItem(tutorialKey) !== '1') {
-      elements.tutorialPanel.hidden = false;
-    }
+    tutorialPending = localStorage.getItem(tutorialKey) !== '1';
   } catch {
-    elements.tutorialPanel.hidden = false;
+    tutorialPending = true;
   }
 
   elements.tutorialDismiss?.addEventListener('click', () => {
+    tutorialPending = false;
     elements.tutorialPanel.hidden = true;
     try {
       localStorage.setItem(tutorialKey, '1');
@@ -479,6 +485,7 @@ export function createUI(root) {
       elements.orbitControls.hidden = state.preferredCameraMode !== 'free';
       elements.orbitToggle.hidden = state.renderer !== '3d';
       elements.introBanner.hidden = !introActive;
+      elements.tutorialPanel.hidden = !shouldShowTutorial(tutorialPending, state);
       elements.skipIntroButton.hidden = !introActive;
       elements.replayIntroButton.hidden = state.renderer !== '3d';
       elements.shell.dataset.phase = travelPhase ? 'travel' : 'setup';
@@ -512,9 +519,7 @@ export function createUI(root) {
         ? `Final score: ${state.teams.red.name} ${state.totalScore.red} – ${state.totalScore.yel} ${state.teams.yel.name}.`
         : travelPhase
           ? 'Sweep to carry the stone farther and straighter.'
-          : chargeReady
-            ? 'Tap CHARGE, then hold and release on the ice.'
-            : 'Choose the shot type and turn before charging.';
+          : 'Tap CHARGE, then hold and release on the ice.';
 
       elements.callIntent.textContent = shotCall.intent;
       elements.callLine.textContent = shotCall.line;

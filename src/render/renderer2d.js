@@ -14,6 +14,18 @@ function makeScale(canvas) {
   return { padding, scale, left, top, rinkWidth, rinkHeight };
 }
 
+// Plan view with the hack on the left and the far house on the right, so the
+// thrower faces screen right and their right hand is screen down. Physics +x
+// is the thrower's right (positive spin, an in-turn, curls toward +x), so +x
+// maps to screen down. This matches the 3D view, which mirrors x for the
+// same reason (see toSceneX in renderer3d.js).
+export function sheetToScreen2D(x, y, { scale, left, top }) {
+  return {
+    x: left + (y * scale),
+    y: top + ((SHEET.WIDTH / 2 + x) * scale),
+  };
+}
+
 function getDeadStoneScreen(canvas, stone, removedIndex) {
   const { left, top, rinkWidth, rinkHeight } = makeScale(canvas);
   const laneX = stone.team === 'yel'
@@ -38,10 +50,7 @@ export function createRenderer2D(canvas) {
   }
 
   function worldToScreen(x, y) {
-    const { scale, left, top } = makeScale(canvas);
-    const screenX = left + (y * scale);
-    const screenY = top + ((SHEET.WIDTH / 2 - x) * scale);
-    return { x: screenX, y: screenY };
+    return sheetToScreen2D(x, y, makeScale(canvas));
   }
 
   function drawSheet() {
