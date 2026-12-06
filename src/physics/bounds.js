@@ -6,9 +6,12 @@ import { PHYSICS, SHEET } from './constants.js';
 export function enforceSheetBounds(stone) {
   if (!stone || stone.removed) return stone;
   const radius = stone.radius ?? PHYSICS.STONE_RADIUS;
+  // A stone whose position went non-finite can never stop or leave the sheet
+  // by the tests below, which would hold the shot in travel forever.
+  const broken = !Number.isFinite(stone.x) || !Number.isFinite(stone.y);
   const outOfSide = Math.abs(stone.x) + radius >= SHEET.WIDTH / 2;
   const behindBack = stone.y > SHEET.BACK_LINE_Y + radius;
-  if (outOfSide || behindBack) {
+  if (broken || outOfSide || behindBack) {
     stone.removed = true;
     stone.inPlay = false;
     stone.moving = false;

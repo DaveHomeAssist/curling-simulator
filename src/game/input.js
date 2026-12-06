@@ -44,7 +44,8 @@ export function bindInput(state, elements, services) {
   }
 
   function pointerToAim(event) {
-    const { normalizedX } = pointerPosition(event);
+    const { rect, normalizedX } = pointerPosition(event);
+    if (!(rect.width > 0)) return;
     setAim(state, normalizedX * AIM_LIMIT);
   }
 

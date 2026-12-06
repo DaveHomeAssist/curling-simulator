@@ -376,6 +376,9 @@ export function setRenderer(state, renderer) {
 }
 
 export function setAim(state, x) {
+  // A pointer read off a collapsed surface gives NaN or Infinity; a NaN aim
+  // throws a stone that never stops, so a non-finite value is ignored.
+  if (!Number.isFinite(x)) return;
   stopIntro(state);
   state.aimX = Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, x));
   state.dirtyPreview = true;
@@ -651,7 +654,9 @@ export function scoreEnd(state) {
 
 export function prepareNextEnd(state) {
   if (state.end >= state.maxEnds) {
-    if (state.gameMode === 'tournament' && state.totalScore.red === state.totalScore.yel) {
+    // Curling has no tied matches: a tie after the last end plays extra ends
+    // until someone scores, in every match mode.
+    if (state.totalScore.red === state.totalScore.yel) {
       state.maxEnds += 1;
       addMessage(state, 'Tied after regulation. Playing an extra end.');
     } else {
@@ -760,6 +765,7 @@ export function resetPlayingSurface(state) {
   state.powerArmed = false;
   state.chargeAnchor = null;
   state.charging = false;
+  state.sweeping = false;
   state.powerCharge = 0.45;
   state.lastHapticMark = 0;
   state.ai.thinking = false;
@@ -774,6 +780,26 @@ export function resetPlayingSurface(state) {
   state.cameraMode = state.preferredCameraMode;
   state.cameraHoldUntil = 0;
   state.effects = { sweepTrail: [], wakeTrail: [], impacts: [] };
+}
+
+// The Reset button. In a match it restarts the current end (full stones,
+// team without hammer throws first) instead of only clearing the ice, which
+// left the end short of stones and let the thrower who reset go again. A
+// finished match stays finished: resetting it used to reopen play, score an
+// extra phantom end and rerun the tournament bracket.
+export function resetCurrentEnd(state) {
+  if (state.mode === 'game-over') return false;
+  if (state.gameMode === 'challenge') {
+    seedChallenge(state);
+    return true;
+  }
+  resetPlayingSurface(state);
+  if (state.gameMode === 'practice') return true;
+  state.shotNumber = 0;
+  state.stonesRemainingByTeam = { red: 8, yel: 8 };
+  state.currentTeam = state.hammerTeam === 'red' ? 'yel' : 'red';
+  addMessage(state, `End ${state.end} restarted.`);
+  return true;
 }
 
 export function startMode(state, mode) {

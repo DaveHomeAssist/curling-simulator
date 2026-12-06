@@ -515,6 +515,7 @@ export function createUI(root) {
       const isGameOver = state.mode === 'game-over';
       elements.drawerStone.textContent = stoneCounter;
       elements.playAgainButton.hidden = !isGameOver;
+      if (elements.resetButton) elements.resetButton.disabled = isGameOver;
       elements.drawerCaption.textContent = isGameOver
         ? `Final score: ${state.teams.red.name} ${state.totalScore.red} – ${state.totalScore.yel} ${state.teams.yel.name}.`
         : travelPhase

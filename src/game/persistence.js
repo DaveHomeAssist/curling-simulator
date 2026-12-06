@@ -1,4 +1,5 @@
 import { PHYSICS } from '../physics/constants.js';
+import { SHOT_PRESETS } from './shotPresets.js';
 
 export const STORAGE_KEY = 'curling-simulator:session';
 // Version 2: stone positions are on the WCF length sheet (tee at 38.405 m).
@@ -6,6 +7,57 @@ export const STORAGE_KEY = 'curling-simulator:session';
 export const SNAPSHOT_VERSION = 2;
 
 const RESUMABLE_MODES = ['exhibition', 'practice', 'challenge', 'tournament'];
+const TEAM_IDS = ['red', 'yel'];
+const CAMERA_MODES = ['delivery', 'follow', 'house', 'broadcast', 'free'];
+const DIFFICULTIES = ['club', 'regional', 'national', 'olympic'];
+
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+const isCount = (value) => Number.isInteger(value) && value >= 0;
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isTeam = (value) => TEAM_IDS.includes(value);
+
+function isValidStoneEntry(entry) {
+  return isObject(entry) && typeof entry.id === 'string' && isTeam(entry.team) && isNumber(entry.x) && isNumber(entry.y);
+}
+
+function isValidTournament(bracket) {
+  return isObject(bracket)
+    && Array.isArray(bracket.teams) && bracket.teams.length === 4
+    && bracket.teams.every((name) => typeof name === 'string')
+    && typeof bracket.playerTeam === 'string'
+    && typeof bracket.opponent === 'string'
+    && isObject(bracket.wins)
+    && Array.isArray(bracket.eliminated)
+    && (bracket.round === 1 || bracket.round === 2);
+}
+
+/**
+ * Every field the game reads straight after a restore must be present and
+ * sane. A save that fails is dropped: applying it used to leave undefined
+ * teams, ends or shot weights that crashed the first frame, and the broken
+ * save was written back every few seconds, so each reload crashed again.
+ */
+export function isValidSnapshot(snapshot) {
+  if (!isObject(snapshot)) return false;
+  if (snapshot.version !== SNAPSHOT_VERSION) return false;
+  if (!RESUMABLE_MODES.includes(snapshot.gameMode)) return false;
+  if (!Array.isArray(snapshot.stones) || !snapshot.stones.every(isValidStoneEntry)) return false;
+  if (!isCount(snapshot.end) || snapshot.end < 1) return false;
+  if (!isCount(snapshot.maxEnds) || snapshot.maxEnds < 1) return false;
+  if (!isCount(snapshot.shotNumber)) return false;
+  if (!isTeam(snapshot.hammerTeam) || !isTeam(snapshot.currentTeam)) return false;
+  if (typeof snapshot.selectedWeight !== 'string' || !Object.hasOwn(SHOT_PRESETS, snapshot.selectedWeight)) return false;
+  if (!isNumber(snapshot.aimX) || (snapshot.spin !== 1 && snapshot.spin !== -1)) return false;
+  const remaining = snapshot.stonesRemainingByTeam;
+  if (!isObject(remaining) || !isCount(remaining.red) || !isCount(remaining.yel)) return false;
+  const total = snapshot.totalScore;
+  if (!isObject(total) || !isNumber(total.red) || !isNumber(total.yel)) return false;
+  const ends = snapshot.scoreByEnd;
+  if (!isObject(ends) || !Array.isArray(ends.red) || !Array.isArray(ends.yel)) return false;
+  if (!isObject(snapshot.teams) || !TEAM_IDS.every((team) => typeof snapshot.teams[team]?.name === 'string')) return false;
+  if (snapshot.gameMode === 'tournament' && !isValidTournament(snapshot.tournament)) return false;
+  return true;
+}
 
 function serializeStone(stone) {
   return {
@@ -98,21 +150,28 @@ export function applySnapshot(state, snapshot) {
   if (Number.isFinite(snapshot.pebbleWear)) {
     state.pebbleWear = Math.max(0, Math.min(1, snapshot.pebbleWear));
   }
-  state.selectedChallengeId = snapshot.selectedChallengeId;
-  state.challengeResult = snapshot.challengeResult;
+  state.selectedChallengeId = snapshot.selectedChallengeId ?? state.selectedChallengeId;
+  state.challengeResult = snapshot.challengeResult ?? null;
   state.challengeSummary = snapshot.challengeSummary ?? '';
-  state.challengeMedal = snapshot.challengeMedal;
-  state.tournament = snapshot.tournament;
-  state.exhibitionDifficulty = snapshot.exhibitionDifficulty;
-  state.ai.difficulty = snapshot.aiDifficulty;
+  state.challengeMedal = snapshot.challengeMedal ?? null;
+  // Optional fields keep the fresh state's value when a save lacks them.
+  if (isValidTournament(snapshot.tournament)) state.tournament = snapshot.tournament;
+  if (DIFFICULTIES.includes(snapshot.exhibitionDifficulty)) state.exhibitionDifficulty = snapshot.exhibitionDifficulty;
+  if (DIFFICULTIES.includes(snapshot.aiDifficulty)) state.ai.difficulty = snapshot.aiDifficulty;
   state.ai.enabled = !['practice', 'challenge', 'multiplayer'].includes(snapshot.gameMode);
   state.ai.thinking = false;
   state.ai.thinkUntil = 0;
-  state.audio.enabled = snapshot.audioEnabled;
-  state.audio.masterVolume = snapshot.audioMasterVolume;
-  state.preferredCameraMode = snapshot.preferredCameraMode;
-  state.cameraMode = snapshot.preferredCameraMode;
-  state.stats = snapshot.stats;
+  if (typeof snapshot.audioEnabled === 'boolean') state.audio.enabled = snapshot.audioEnabled;
+  if (isNumber(snapshot.audioMasterVolume)) state.audio.masterVolume = Math.max(0, Math.min(1, snapshot.audioMasterVolume));
+  if (CAMERA_MODES.includes(snapshot.preferredCameraMode)) state.preferredCameraMode = snapshot.preferredCameraMode;
+  state.cameraMode = state.preferredCameraMode;
+  if (isObject(snapshot.stats)) {
+    state.stats = {
+      ...state.stats,
+      ...snapshot.stats,
+      bestChallenge: isObject(snapshot.stats.bestChallenge) ? snapshot.stats.bestChallenge : {},
+    };
+  }
   state.multiplayer.enabled = false;
   state.multiplayer.status = 'offline';
   const finished = snapshot.mode === 'game-over';
@@ -130,6 +189,12 @@ export function applySnapshot(state, snapshot) {
 }
 
 export function saveSnapshot(state, storage = globalThis.localStorage) {
+  if (!RESUMABLE_MODES.includes(state.gameMode)) {
+    // Hot seat is not resumable. Drop the older save, or the next reload
+    // brings back the match the player left instead of what they played.
+    clearSnapshot(storage);
+    return false;
+  }
   const snapshot = buildSnapshot(state);
   if (!snapshot || !storage) return false;
   try {
@@ -146,13 +211,12 @@ export function loadSnapshot(storage = globalThis.localStorage) {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const snapshot = JSON.parse(raw);
-    if (snapshot?.version !== SNAPSHOT_VERSION) return null;
-    if (!RESUMABLE_MODES.includes(snapshot.gameMode)) return null;
-    if (!Array.isArray(snapshot.stones)) return null;
-    return snapshot;
+    if (isValidSnapshot(snapshot)) return snapshot;
   } catch {
-    return null;
+    // unreadable JSON is dropped below like any other bad save
   }
+  clearSnapshot(storage);
+  return null;
 }
 
 export function clearSnapshot(storage = globalThis.localStorage) {

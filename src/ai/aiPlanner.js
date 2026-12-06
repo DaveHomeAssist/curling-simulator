@@ -5,11 +5,19 @@ function defaultCreateWorker() {
   return new Worker(new URL('./ai.worker.js', import.meta.url), { type: 'module' });
 }
 
+// A worker that never answers (stalled, throttled, or lost its message)
+// would hold the AI's turn forever, so after this long the job plans inline.
+export const AI_WORKER_TIMEOUT_MS = 8000;
+
 // Starts an AI search and reports back through a job object the game loop
 // polls each tick. With a worker the search runs in parallel with the AI's
 // think pause; without one (tests, old browsers, a worker that failed) the
 // job computes inline the first time the loop asks for its result.
-export function createAiPlanner({ createWorker = defaultCreateWorker } = {}) {
+export function createAiPlanner({
+  createWorker = defaultCreateWorker,
+  timeoutMs = AI_WORKER_TIMEOUT_MS,
+  now = () => Date.now(),
+} = {}) {
   let worker = null;
   let workerBroken = false;
   let nextId = 1;
@@ -55,6 +63,7 @@ export function createAiPlanner({ createWorker = defaultCreateWorker } = {}) {
       shot: null,
       offThread: false,
       error: null,
+      startedAt: now(),
       resolve(shot) {
         if (job.done) return;
         job.shot = shot;
@@ -68,7 +77,11 @@ export function createAiPlanner({ createWorker = defaultCreateWorker } = {}) {
       // null while the worker is still searching.
       take() {
         if (job.done) return job.shot;
-        if (job.offThread) return null;
+        if (job.offThread) {
+          if (now() - job.startedAt < timeoutMs) return null;
+          pending.delete(job.id);
+          job.fallback('AI worker timed out');
+        }
         job.resolve(planAiShot(request));
         return job.shot;
       },

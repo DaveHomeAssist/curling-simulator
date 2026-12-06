@@ -1,4 +1,4 @@
-import { addMessage, createGameState, resetPlayingSurface, seedChallenge, setCameraMode, setRenderer, startIntro, startMode } from './game/state.js';
+import { addMessage, createGameState, resetCurrentEnd, seedChallenge, setCameraMode, setRenderer, startIntro, startMode } from './game/state.js';
 import { applySnapshot, bindPersistence, loadSnapshot } from './game/persistence.js';
 import { createLoop } from './game/loop.js';
 import { bindInput } from './game/input.js';
@@ -155,11 +155,7 @@ function mount() {
 
   const actions = {
     resetSurface() {
-      if (state.gameMode === 'challenge') {
-        seedChallenge(state);
-      } else {
-        resetPlayingSurface(state);
-      }
+      resetCurrentEnd(state);
     },
     loadChallenge(challengeId) {
       seedChallenge(state, challengeId);

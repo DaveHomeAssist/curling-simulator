@@ -6,7 +6,9 @@ function makeScale(canvas) {
   const padding = 36;
   const usableWidth = canvas.clientWidth - padding * 2;
   const usableHeight = canvas.clientHeight - padding * 2;
-  const scale = Math.min(usableWidth / SHEET.LENGTH, usableHeight / SHEET.WIDTH);
+  // A surface smaller than the padding would give a negative scale, and
+  // arc() throws on a negative radius, which stopped the whole game loop.
+  const scale = Math.max(0, Math.min(usableWidth / SHEET.LENGTH, usableHeight / SHEET.WIDTH));
   const rinkWidth = SHEET.LENGTH * scale;
   const rinkHeight = SHEET.WIDTH * scale;
   const left = padding + (usableWidth - rinkWidth) / 2;

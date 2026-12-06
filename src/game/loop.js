@@ -127,21 +127,41 @@ export function createLoop(state, services) {
     services.effects?.tick(state, dt, now);
   }
 
-  function frame(now) {
-    const delta = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-    accumulator += delta;
+  let lastFrameError = null;
 
-    while (accumulator >= FIXED_DT) {
-      simulationTime += FIXED_DT * 1000;
-      fixedUpdate(FIXED_DT, simulationTime);
-      accumulator -= FIXED_DT;
+  // One thrown error used to end the game for good: the next frame was only
+  // scheduled after a clean frame. The error is logged once per message and
+  // the loop carries on.
+  function reportFrameError(error) {
+    const message = String(error?.message ?? error);
+    state.frameErrors = (state.frameErrors ?? 0) + 1;
+    if (message !== lastFrameError) {
+      lastFrameError = message;
+      console.error('Curling frame failed:', error);
     }
+  }
 
-    const movingStone = getMovingStone(state);
-    services.render?.sync(state, movingStone);
-    services.ui?.render(state);
-    services.render?.render();
+  function frame(now) {
+    try {
+      const delta = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      accumulator += delta;
+
+      while (accumulator >= FIXED_DT) {
+        simulationTime += FIXED_DT * 1000;
+        fixedUpdate(FIXED_DT, simulationTime);
+        accumulator -= FIXED_DT;
+      }
+
+      const movingStone = getMovingStone(state);
+      services.render?.sync(state, movingStone);
+      services.ui?.render(state);
+      services.render?.render();
+    } catch (error) {
+      // Drop the backlog so a failing step does not pile up time to replay.
+      accumulator = 0;
+      reportFrameError(error);
+    }
     rafId = requestAnimationFrame(frame);
   }
 
